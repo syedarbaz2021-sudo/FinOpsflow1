@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: finopsflow
+    schema: main
+    tables:
+      - name: billing_records
+
+      - name: focus_billing_records
+
+models:
+  - name: stg_focus_billing
+    description: "Cleaned and standardized cloud billing data"
+    columns:
+      - name: billing_id
+        description: "Unique billing record identifier"
+        data_tests:
+          - not_null
+          - unique
+
+      - name: provider_name
+        data_tests:
+          - not_null
+
+      - name: billed_cost
+        data_tests:
+          - not_null
+
+      - name: billing_currency
+        data_tests:
+          - not_null

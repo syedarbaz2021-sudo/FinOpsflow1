@@ -1,0 +1,360 @@
+import subprocess
+from pathlib import Path
+from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from focus_normalizer import normalize_billing_records
+
+from database import (
+    initialize_database,
+    save_billing_records,
+    get_billing_records,
+    save_focus_billing_records,
+    get_focus_billing_records,
+    get_provider_cost_summary,
+    get_department_cost_summary,
+    get_cost_anomalies
+)
+# Rebuild dbt models after new billing data is uploaded.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DBT_PROJECT_DIR = PROJECT_ROOT / "dbt" / "finopsflow"
+DBT_EXECUTABLE = PROJECT_ROOT / "backend" / ".venv" / "Scripts" / "dbt.exe"
+
+
+def rebuild_dbt_models():
+    result = subprocess.run(
+        [
+            str(DBT_EXECUTABLE),
+            "build",
+            "--project-dir",
+            str(DBT_PROJECT_DIR),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"dbt build failed:\n{result.stdout}\n{result.stderr}"
+        )
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_database()
+    yield
+
+
+app = FastAPI(
+    title="FinOpsFlow API",
+    description="Cloud Cost Intelligence and Unit Economics Engine",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+
+# React frontend connection
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
+
+
+@app.get("/")
+def home():
+    return {
+        "message": "FinOpsFlow API is running",
+        "database": "DuckDB connected"
+    }
+
+
+
+@app.get("/api/dashboard")
+def get_dashboard():
+    try:
+        records = get_billing_records()
+
+        # Calculate total cloud cost
+        total_cost = sum(
+            float(record.get("cost") or 0)
+            for record in records
+        )
+
+        # Count active providers
+        providers = {
+            record.get("provider")
+            for record in records
+            if record.get("provider")
+        }
+
+        # Calculate average daily active users
+        daily_users = {}
+
+        for record in records:
+            date = record.get("date")
+
+            if date and date not in daily_users:
+                daily_users[date] = int(
+                    record.get("active_users") or 0
+                )
+
+        average_daily_active_users = (
+            sum(daily_users.values()) / len(daily_users)
+            if daily_users else 0
+        )
+
+        # Calculate median cost for each service
+        service_groups = {}
+
+        for record in records:
+            service = record.get("service") or "Unknown"
+            amount = float(record.get("cost") or 0)
+
+            if amount > 0:
+                service_groups.setdefault(service, []).append(amount)
+
+        service_baselines = {}
+
+        for service, costs in service_groups.items():
+            costs.sort()
+            middle = len(costs) // 2
+
+            if len(costs) % 2 == 0:
+                median = (costs[middle - 1] + costs[middle]) / 2
+            else:
+                median = costs[middle]
+
+            service_baselines[service] = median
+
+        # Detect anomalies using the React rules
+        detected_anomalies = 0
+
+        for record in records:
+            service = record.get("service") or "Unknown"
+            amount = float(record.get("cost") or 0)
+            baseline = service_baselines.get(service, 0)
+
+            if baseline > 0 and amount >= baseline * 1.2:
+                detected_anomalies += 1
+
+        return {
+            "total_cloud_cost": round(total_cost, 2),
+            "active_providers": len(providers),
+            "cost_per_user": round(
+                total_cost / average_daily_active_users, 3
+            ) if average_daily_active_users else 0,
+            "detected_anomalies": detected_anomalies,
+            "uploaded_records": len(records)
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Dashboard error: {error}"
+        )
+
+@app.get("/api/anomalies")
+def get_anomalies():
+    try:
+        records = get_billing_records()
+
+        # Group positive costs by service
+        service_groups = {}
+
+        for record in records:
+            service = record.get("service") or "Unknown"
+            amount = float(record.get("cost") or 0)
+
+            if amount > 0:
+                service_groups.setdefault(service, []).append(amount)
+
+        # Calculate median baseline for each service
+        service_baselines = {}
+
+        for service, costs in service_groups.items():
+            costs.sort()
+            middle = len(costs) // 2
+
+            if len(costs) % 2 == 0:
+                median = (costs[middle - 1] + costs[middle]) / 2
+            else:
+                median = costs[middle]
+
+            service_baselines[service] = median
+
+        # Build complete anomaly details
+        anomalies = []
+
+        for index, record in enumerate(records, start=1):
+            service = record.get("service") or "Unknown"
+            amount = float(record.get("cost") or 0)
+            baseline = service_baselines.get(service, 0)
+
+            if baseline > 0 and amount >= baseline * 1.2:
+                increase = ((amount - baseline) / baseline) * 100
+                potential_savings = round(amount - baseline, 2)
+
+                severity = (
+                    "High" if increase >= 100
+                    else "Medium" if increase >= 50
+                    else "Low"
+                )
+
+                anomalies.append({
+                    "id": index,
+                    "date": record.get("date"),
+                    "provider": record.get("provider"),
+                    "service": service,
+                    "resource": record.get("resource"),
+                    "amount": amount,
+                    "expectedCost": round(baseline, 2),
+                    "increase": round(increase, 2),
+                    "potentialSavings": potential_savings,
+                    "severity": severity
+                })
+
+        return {
+            "total_anomalies": len(anomalies),
+            "anomalies": anomalies
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Anomaly detection error: {error}"
+        )
+
+
+@app.post("/api/dashboard/upload")
+def upload_billing_data(records: list[dict]):
+    if not records:
+        raise HTTPException(
+            status_code=400,
+            detail="No billing records provided"
+        )
+
+    try:
+        # 1. Normalize and validate the incoming records
+        normalized_records = normalize_billing_records(records)
+
+        # 2. Save original billing records
+        save_billing_records(records)
+
+        # 3. Save normalized FOCUS records separately
+        save_focus_billing_records(normalized_records)
+        # 3.5 Rebuild dbt models using the latest uploaded data
+        rebuild_dbt_models()
+        # 4. Retrieve original records
+        saved_records = get_billing_records()
+
+        total_cost = sum(
+            float(record.get("cost") or 0)
+            for record in saved_records
+        )
+
+        providers = {
+            record.get("provider")
+            for record in saved_records
+            if record.get("provider")
+        }
+
+        return {
+            "message": "Billing and FOCUS data saved successfully",
+            "total_cloud_cost": round(total_cost, 2),
+            "active_providers": len(providers),
+            "uploaded_records": len(saved_records),
+            "focus_validated_records": len(normalized_records)
+        }
+
+    except (ValueError, TypeError) as error:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid billing data: {error}"
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Upload failed: {error}"
+        )
+@app.get("/api/billing")
+def get_all_billing_records():
+    try:
+        return get_billing_records()
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Could not retrieve billing records: {error}"
+        )
+
+
+@app.delete("/api/billing")
+def delete_all_billing_records():
+    try:
+        save_billing_records([])
+
+        return {
+            "message": "All billing records deleted successfully"
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Could not delete billing records: {error}"
+        )
+@app.get("/api/billing/focus")
+def get_focus_billing_records_endpoint():
+    try:
+        records = get_focus_billing_records()
+
+        return {
+            "message": "Stored FOCUS billing records retrieved successfully",
+            "total_records": len(records),
+            "data": records
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Could not retrieve FOCUS records: {error}"
+        )
+@app.get("/api/analytics/providers")
+def get_provider_analytics():
+    try:
+        return get_provider_cost_summary()
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Provider analytics error: {error}"
+        )
+
+
+@app.get("/api/analytics/departments")
+def get_department_analytics():
+    try:
+        return get_department_cost_summary()
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Department analytics error: {error}"
+        )
+
+
+@app.get("/api/analytics/anomalies")
+def get_anomaly_analytics():
+    try:
+        return get_cost_anomalies()
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Anomaly analytics error: {error}"
+        )

@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Database files
+*.duckdb
+*.db
+
+# dbt generated files
+target/
+dbt_packages/
+logs/
+
+# Uploaded billing data
+data/*.csv
+
+# System files
+.DS_Store
+Thumbs.db
