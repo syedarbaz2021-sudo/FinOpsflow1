@@ -28,23 +28,9 @@ const menuItems = [
   'FOCUS Explorer',
 ]
 
-// DEMO BILLING DATA
-const billingData = [
-  { id: 1, date: '2026-11-01', provider: 'AWS', service: 'Amazon EC2', resource: 'EC2-Server-01', amount: 45000 },
-  { id: 2, date: '2026-11-03', provider: 'AWS', service: 'Amazon S3', resource: 'Storage-Bucket-01', amount: 12000 },
-  { id: 3, date: '2026-11-05', provider: 'AWS', service: 'Amazon RDS', resource: 'Database-01', amount: 28000 },
-  { id: 4, date: '2026-11-07', provider: 'Azure', service: 'Virtual Machines', resource: 'VM-Server-01', amount: 35000 },
-  { id: 5, date: '2026-11-10', provider: 'Azure', service: 'Blob Storage', resource: 'Storage-01', amount: 15000 },
-  { id: 6, date: '2026-11-12', provider: 'AWS', service: 'AWS Lambda', resource: 'Lambda-API', amount: 18000 },
-  { id: 7, date: '2026-11-15', provider: 'Azure', service: 'Azure SQL', resource: 'SQL-Database-01', amount: 35000 },
-  { id: 8, date: '2026-11-18', provider: 'AWS', service: 'Amazon EC2', resource: 'EC2-Server-02', amount: 57800 },
-]
 
-// DEMO BUSINESS DATA (FALLBACK)
-const businessData = {
-  activeUsers: 1974,
-  apiRequests: 1250000,
-}
+
+
 
 const PIE_COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#9333ea']
 
@@ -56,13 +42,8 @@ const [anomalyProviderFilter, setAnomalyProviderFilter] = useState('All')
 const [anomalyServiceFilter, setAnomalyServiceFilter] = useState('All')
   const [provider, setProvider] = useState('All')
   const [search, setSearch] = useState('')
-  const [uploadedData, setUploadedData] = useState(() => {
-  try {
-    return JSON.parse(localStorage.getItem('finopsflow_billing_data')) || []
-  } catch {
-    return []
-  }
-})
+  const [uploadedData, setUploadedData] = useState([])
+  const [currentDataPage, setCurrentDataPage] = useState(1)
   const [fileName, setFileName] = useState('')
   const [uploadError, setUploadError] = useState('')
 const [, setDashboardData] = useState(null)
@@ -70,6 +51,35 @@ const [, setDashboardData] = useState(null)
   const [apiError, setApiError] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+  const [showDateMenu, setShowDateMenu] = useState(false)
+  const [selectedDateRange, setSelectedDateRange] = useState('All Time')
+  const applyDateRange = (days) => {
+  if (days === null) {
+    setStartDate('')
+    setEndDate('')
+    setSelectedDateRange('All Time')
+    setShowDateMenu(false)
+    return
+  }
+
+  const today = new Date()
+  const end = new Date(today)
+  const start = new Date(today)
+
+  start.setDate(today.getDate() - (days - 1))
+
+  const formatDate = (date) => {
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+
+  setStartDate(formatDate(start))
+  setEndDate(formatDate(end))
+  setSelectedDateRange(`Last ${days} Days`)
+  setShowDateMenu(false)
+}
   const [anomalies, setAnomalies] = useState([])
   // DBT ANALYTICS STATES
 const [providerAnalytics, setProviderAnalytics] = useState([])
@@ -83,6 +93,16 @@ const [focusService, setFocusService] = useState('All')
 const [focusSearch, setFocusSearch] = useState('')
 const [focusLoading, setFocusLoading] = useState(true)
 const [focusError, setFocusError] = useState('')
+const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+// DATA MANAGEMENT PAGINATION
+const recordsPerPage = 10
+const totalDataPages = Math.ceil(uploadedData.length / recordsPerPage)
+
+const startDataIndex = (currentDataPage - 1) * recordsPerPage
+const currentDataRecords = uploadedData.slice(
+  startDataIndex,
+  startDataIndex + recordsPerPage
+)
   // FETCH INITIAL DASHBOARD DATA
   useEffect(() => {
     fetch('http://127.0.0.1:8000/api/dashboard')
@@ -201,53 +221,53 @@ useEffect(() => {
     'FOCUS Explorer': 'Explore standardized, normalized cloud billing records.',
   }
 
-  // USE UPLOADED DATA WHEN AVAILABLE
- const sourceBilling = uploadedData.length > 0
-  ? uploadedData.map((row, index) => ({
-      id: index + 1,
-      date: (() => {
-  const rawDate = row.Date || row.date || ''
+ 
+// USE UPLOADED DATA WHEN AVAILABLE
+const sourceBilling = uploadedData.map((row, index) => ({
+  id: index + 1,
+  date: (() => {
+    const rawDate = row.Date || row.date || ''
 
-  if (/^\d{2}-\d{2}-\d{4}$/.test(rawDate)) {
-    const [day, month, year] = rawDate.split('-')
-    return `${year}-${month}-${day}`
-  }
+    if (/^\d{2}-\d{2}-\d{4}$/.test(rawDate)) {
+      const [day, month, year] = rawDate.split('-')
+      return `${year}-${month}-${day}`
+    }
 
-  return rawDate
-})(),
-      provider: row.Provider || row.provider || 'Unknown',
-      service: row.Service || row.service || 'Unknown',
-      resource: row.Resource || row.resource || 'Unknown',
-      amount: Number(row.Cost ?? row.cost ?? row.amount ?? 0),
-     activeUsers: Number(
-  row.ActiveUsers ?? row.activeUsers ?? row.active_users ?? 0
-),
-apiRequests: Number(
-  row.APIRequests ?? row.apiRequests ?? row.api_requests ?? 0
-),
-      department: row.Department || row.department || 'Unassigned',
-      project: row.Project || row.project || 'Unassigned',
-    }))
-  : billingData
+    return rawDate
+  })(),
+  provider: row.Provider || row.provider || 'Unknown',
+  service: row.Service || row.service || 'Unknown',
+  resource: row.Resource || row.resource || 'Unknown',
+  amount: Number(row.Cost ?? row.cost ?? row.amount ?? 0),
+  activeUsers: Number(
+    row.ActiveUsers ?? row.activeUsers ?? row.active_users ?? 0
+  ),
+  apiRequests: Number(
+    row.APIRequests ?? row.apiRequests ?? row.api_requests ?? 0
+  ),
+  department: row.Department || row.department || 'Unassigned',
+  project: row.Project || row.project || 'Unassigned',
+}))
 
-  // FILTER BILLING DATA BY DATE
-  const dateFilteredBilling = sourceBilling.filter((item) => {
-    const afterStart = !startDate || item.date >= startDate
-    const beforeEnd = !endDate || item.date <= endDate
-    return afterStart && beforeEnd
-  })
+// FILTER BILLING DATA BY DATE
+const dateFilteredBilling = sourceBilling.filter((item) => {
+  const afterStart = !startDate || item.date >= startDate
+  const beforeEnd = !endDate || item.date <= endDate
+  return afterStart && beforeEnd
+})
 
-  // FILTER BILLING DATA BY PROVIDER AND SEARCH
-  const filteredBilling = dateFilteredBilling.filter((item) => {
-    const matchesProvider =
-      provider === 'All' || item.provider === provider
+// FILTER BILLING DATA BY PROVIDER AND SEARCH
+const filteredBilling = dateFilteredBilling.filter((item) => {
+  const matchesProvider =
+    provider === 'All' || item.provider === provider
 
-    const matchesSearch =
-      item.service.toLowerCase().includes(search.toLowerCase()) ||
-      item.resource.toLowerCase().includes(search.toLowerCase())
+  const matchesSearch =
+    item.service.toLowerCase().includes(search.toLowerCase()) ||
+    item.resource.toLowerCase().includes(search.toLowerCase())
 
-    return matchesProvider && matchesSearch
-  })
+  return matchesProvider && matchesSearch
+})
+
 
   // PROVIDER CHART DATA
   const filteredProviderChartData = Object.values(
@@ -349,8 +369,10 @@ apiRequests: Number(
   ).size
 
   // COST PER USER
-  const filteredCostPerUser =
-    filteredTotalCost / (averageDailyActiveUsers || businessData.activeUsers || 1)
+const filteredCostPerUser =
+  averageDailyActiveUsers > 0
+    ? filteredTotalCost / averageDailyActiveUsers
+    : 0
 
   // TOTAL FILTERED COST FOR CLOUD COSTS PAGE
   const totalCost = filteredBilling.reduce(
@@ -359,15 +381,17 @@ apiRequests: Number(
   )
 
   // UNIT ECONOMICS
-  const totalInfrastructureCost = filteredTotalCost
+const totalInfrastructureCost = filteredTotalCost
 
-  const costPerUser =
-    totalInfrastructureCost /
-    (averageDailyActiveUsers || businessData.activeUsers || 1)
+const costPerUser =
+  averageDailyActiveUsers > 0
+    ? totalInfrastructureCost / averageDailyActiveUsers
+    : 0
 
-  const costPerRequest =
-    totalInfrastructureCost /
-    (totalApiRequests || businessData.apiRequests || 1)
+const costPerRequest =
+  totalApiRequests > 0
+    ? totalInfrastructureCost / totalApiRequests
+    : 0
 
   // COST ALLOCATION (DEMO PERCENTAGES)
 const allocationData = Object.values(
@@ -871,7 +895,14 @@ if (dbtAnomaliesResponse.ok) {
     <div className="app">
 
       {/* SIDEBAR */}
-      <aside className="sidebar">
+      <button
+  className="mobile-menu-toggle"
+  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+  aria-label="Toggle navigation menu"
+>
+  {mobileMenuOpen ? '✕ Close Menu' : '☰ Menu'}
+</button>
+      <aside className={`sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
         <h2>FinOps<span>Flow</span></h2>
 
         <p className="menu-title">WORKSPACE</p>
@@ -885,7 +916,10 @@ if (dbtAnomaliesResponse.ok) {
                   ? 'nav-item active'
                   : 'nav-item'
               }
-              onClick={() => setActivePage(item)}
+             onClick={() => {
+  setActivePage(item)
+  setMobileMenuOpen(false)
+}}
             >
               {item === 'Dashboard' && '▦ '}
               {item === 'Cloud Costs' && '☁ '}
@@ -930,7 +964,34 @@ if (dbtAnomaliesResponse.ok) {
                 </p>
               </div>
 
-              <button>Last 30 Days ▾</button>
+             <div className="date-range-dropdown">
+  <button
+    type="button"
+    onClick={() => setShowDateMenu((previous) => !previous)}
+  >
+    {selectedDateRange} ▾
+  </button>
+
+  {showDateMenu && (
+    <div className="date-range-menu">
+      <button type="button" onClick={() => applyDateRange(7)}>
+        Last 7 Days
+      </button>
+
+      <button type="button" onClick={() => applyDateRange(30)}>
+        Last 30 Days
+      </button>
+
+      <button type="button" onClick={() => applyDateRange(90)}>
+        Last 90 Days
+      </button>
+
+      <button type="button" onClick={() => applyDateRange(null)}>
+        All Time
+      </button>
+    </div>
+  )}
+</div>
             </section>
 
             <div className="panel">
@@ -1030,19 +1091,60 @@ if (dbtAnomaliesResponse.ok) {
                     <p>No provider billing data available.</p>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={filteredProviderChartData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="provider" />
-                        <YAxis />
-                        <Tooltip formatter={(value) => formatCurrency(value)} />
-                        <Legend />
-                        <Bar
-                          dataKey="cost"
-                          name="Cloud Spending"
-                          fill="#2563eb"
-                          radius={[6, 6, 0, 0]}
-                        />
-                      </BarChart>
+                     
+<BarChart
+  data={filteredProviderChartData}
+  margin={{ top: 15, right: 20, left: 10, bottom: 5 }}
+  barSize={55}
+>
+  <CartesianGrid
+    stroke="#e8edf5"
+    strokeDasharray="4 4"
+    vertical={false}
+  />
+
+  <XAxis
+    dataKey="provider"
+    axisLine={false}
+    tickLine={false}
+    tick={{ fill: "#64748b", fontSize: 13 }}
+    dy={10}
+  />
+
+  <YAxis
+    axisLine={false}
+    tickLine={false}
+    tick={{ fill: "#64748b", fontSize: 12 }}
+    tickFormatter={(value) => `₹${value / 1000}k`}
+  />
+
+  <Tooltip
+    formatter={(value) => formatCurrency(value)}
+    cursor={{ fill: "#eff6ff" }}
+    contentStyle={{
+      background: "#ffffff",
+      border: "1px solid #e2e8f0",
+      borderRadius: "12px",
+      padding: "12px",
+      boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)"
+    }}
+  />
+
+  <Legend
+    verticalAlign="top"
+    align="right"
+    iconType="circle"
+  />
+
+  <Bar
+    dataKey="cost"
+    name="Cloud Spending"
+    fill="#3b82f6"
+    radius={[8, 8, 0, 0]}
+    animationDuration={900}
+  />
+</BarChart>
+
                     </ResponsiveContainer>
                   )}
                 </div>
@@ -1056,28 +1158,56 @@ if (dbtAnomaliesResponse.ok) {
 
                 <div style={{ width: '100%', height: 320, marginTop: 20 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={providerPieData}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={105}
-                        label={({ name, percent }) =>
-                          `${name} ${(percent * 100).toFixed(1)}%`
-                        }
-                      >
-                        {providerPieData.map((entry, index) => (
-                          <Cell
-                            key={entry.name}
-                            fill={PIE_COLORS[index % PIE_COLORS.length]}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(value) => formatCurrency(value)} />
-                      <Legend />
-                    </PieChart>
+                   
+<PieChart>
+  <Pie
+    data={providerPieData}
+    dataKey="value"
+    nameKey="name"
+    cx="50%"
+    cy="46%"
+    innerRadius={65}
+    outerRadius={105}
+    paddingAngle={4}
+    cornerRadius={5}
+    label={({ percent }) =>
+      `${(percent * 100).toFixed(1)}%`
+    }
+    labelLine={false}
+    position="inside"
+    fill="#ffffff"
+    fontSize={13}
+    fontWeight={700}
+    animationDuration={900}
+  >
+    {providerPieData.map((entry, index) => (
+      <Cell
+        key={entry.name}
+        fill={PIE_COLORS[index % PIE_COLORS.length]}
+        stroke="#ffffff"
+        strokeWidth={3}
+      />
+    ))}
+  </Pie>
+
+  <Tooltip
+    formatter={(value) => formatCurrency(value)}
+    contentStyle={{
+      background: "#ffffff",
+      border: "1px solid #e2e8f0",
+      borderRadius: "12px",
+      padding: "12px",
+      boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)"
+    }}
+  />
+
+  <Legend
+    verticalAlign="bottom"
+    align="center"
+    iconType="circle"
+  />
+</PieChart>
+
                   </ResponsiveContainer>
                 </div>
               </div>
@@ -1093,19 +1223,63 @@ if (dbtAnomaliesResponse.ok) {
                     <p>No service billing data available.</p>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={filteredServiceChartData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="service" />
-                        <YAxis />
-                        <Tooltip formatter={(value) => formatCurrency(value)} />
-                        <Legend />
-                        <Bar
-                          dataKey="cost"
-                          name="Service Spending"
-                          fill="#16a34a"
-                          radius={[6, 6, 0, 0]}
-                        />
-                      </BarChart>
+                     
+<BarChart
+  data={filteredServiceChartData}
+  margin={{ top: 15, right: 15, left: 5, bottom: 10 }}
+  barSize={38}
+>
+  <CartesianGrid
+    stroke="#e8edf5"
+    strokeDasharray="4 4"
+    vertical={false}
+  />
+
+  <XAxis
+    dataKey="service"
+    axisLine={false}
+    tickLine={false}
+    tick={{ fill: "#64748b", fontSize: 11 }}
+    interval={0}
+    angle={-15}
+    textAnchor="end"
+    height={65}
+  />
+
+  <YAxis
+    axisLine={false}
+    tickLine={false}
+    tick={{ fill: "#64748b", fontSize: 12 }}
+    tickFormatter={(value) => `₹${value / 1000}k`}
+  />
+
+  <Tooltip
+    formatter={(value) => formatCurrency(value)}
+    cursor={{ fill: "#f0fdf4" }}
+    contentStyle={{
+      background: "#ffffff",
+      border: "1px solid #e2e8f0",
+      borderRadius: "12px",
+      padding: "12px",
+      boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)"
+    }}
+  />
+
+  <Legend
+    verticalAlign="top"
+    align="right"
+    iconType="circle"
+  />
+
+  <Bar
+    dataKey="cost"
+    name="Service Spending"
+    fill="#16a34a"
+    radius={[7, 7, 0, 0]}
+    animationDuration={900}
+  />
+</BarChart>
+
                     </ResponsiveContainer>
                   )}
                 </div>
@@ -1119,22 +1293,73 @@ if (dbtAnomaliesResponse.ok) {
 
                 <div style={{ width: '100%', height: 320, marginTop: 20 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={filteredDailyTrend}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="date" />
-                      <YAxis />
-                      <Tooltip formatter={(value) => formatCurrency(value)} />
-                      <Legend />
-                      <Line
-                        type="monotone"
-                        dataKey="cost"
-                        name="Cloud Spending"
-                        stroke="#2563eb"
-                        strokeWidth={3}
-                        dot={{ r: 5 }}
-                        activeDot={{ r: 7 }}
-                      />
-                    </LineChart>
+                    
+<LineChart
+  data={filteredDailyTrend}
+  margin={{ top: 15, right: 20, left: 5, bottom: 15 }}
+>
+  <CartesianGrid
+    stroke="#e8edf5"
+    strokeDasharray="4 4"
+    vertical={false}
+  />
+
+  <XAxis
+    dataKey="date"
+    axisLine={false}
+    tickLine={false}
+    tick={{ fill: "#64748b", fontSize: 11 }}
+    angle={-20}
+    textAnchor="end"
+    height={55}
+  />
+
+  <YAxis
+    axisLine={false}
+    tickLine={false}
+    tick={{ fill: "#64748b", fontSize: 11 }}
+    tickFormatter={(value) => `₹${value / 1000}k`}
+  />
+
+  <Tooltip
+    formatter={(value) => formatCurrency(value)}
+    contentStyle={{
+      background: "#ffffff",
+      border: "1px solid #e2e8f0",
+      borderRadius: "12px",
+      padding: "12px",
+      boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)"
+    }}
+  />
+
+  <Legend
+    verticalAlign="top"
+    align="right"
+    iconType="circle"
+  />
+
+  <Line
+    type="monotone"
+    dataKey="cost"
+    name="Cloud Spending"
+    stroke="#2563eb"
+    strokeWidth={3}
+    dot={{
+      r: 4,
+      fill: "#ffffff",
+      stroke: "#2563eb",
+      strokeWidth: 2
+    }}
+    activeDot={{
+      r: 7,
+      fill: "#2563eb",
+      stroke: "#ffffff",
+      strokeWidth: 2
+    }}
+    animationDuration={1000}
+  />
+</LineChart>
+
                   </ResponsiveContainer>
                 </div>
               </div>
@@ -1161,7 +1386,7 @@ if (dbtAnomaliesResponse.ok) {
         {activePage === 'Cloud Costs' && (
           <section className="cloud-workspace">
 
-            <div className="cloud-summary">
+           <div className="cloud-summary anomaly-summary">
               <div className="stat-card">
                 <p>Total Filtered Cost</p>
                 <h2>{formatCurrency(totalCost)}</h2>
@@ -1246,7 +1471,7 @@ if (dbtAnomaliesResponse.ok) {
               )}
             </div>
 
-            <div className="panel billing-panel">
+           <div className="panel billing-panel allocation-details-panel">
               <div className="billing-heading">
                 <div>
                   <h2>Cloud Billing Records</h2>
@@ -1337,7 +1562,7 @@ if (dbtAnomaliesResponse.ok) {
               </div>
             </div>
 
-            <section className="stats">
+            <section className="stats unit-summary">
               <div className="stat-card">
                 <p>Total Infrastructure Cost</p>
                 <h2>{formatCurrency(totalInfrastructureCost)}</h2>
@@ -1365,7 +1590,7 @@ if (dbtAnomaliesResponse.ok) {
               </div>
             </section>
 
-            <section className="content-grid">
+            <section className="content-grid unit-content-grid">
 
               <div className="panel">
                 <h3>Daily Cost vs Active Users</h3>
@@ -1425,8 +1650,8 @@ if (dbtAnomaliesResponse.ok) {
               </div>
             </section>
 
-            <div className="panel billing-panel">
-              <h3>Daily Business Metrics</h3>
+           <div className="panel billing-panel unit-metrics-panel">
+  <h3>Daily Business Metrics</h3>
 
               <p className="muted">
                 Metrics imported from your uploaded CSV dataset
@@ -1462,10 +1687,10 @@ if (dbtAnomaliesResponse.ok) {
             </div>
 
             <p className="data-note">
-              Business metrics are read from the uploaded CSV.
-              When no CSV is uploaded, the dashboard uses demonstration
-              billing data and fallback business metrics.
-            </p>
+  Business metrics are read from your uploaded CSV.
+  Upload a billing dataset containing ActiveUsers and APIRequests
+  to calculate cost per user and cost per API request.
+</p>
           </section>
         )}
 
@@ -1647,7 +1872,7 @@ if (dbtAnomaliesResponse.ok) {
                Allocation calculated automatically from uploaded billing data.
               </p>
             </div>
-            <div className="panel billing-panel">
+          <div className="panel billing-panel project-allocation-table-panel">
   <h2>Project-wise Cost Allocation</h2>
   <p className="subtitle">
     Understand how cloud expenses are distributed across projects.
@@ -1686,12 +1911,12 @@ if (dbtAnomaliesResponse.ok) {
 
         {/* DATA MANAGEMENT PAGE */}
         {activePage === 'Data Management' && (
-          <section className="page-content">
+         <section className="page-content focus-page">
             <div className="panel">
               <h2>Data Management</h2>
               <p>Upload and preview your cloud billing CSV data.</p>
 
-              <div className="upload-section">
+              <div className="upload-section professional-upload">
                 <h3>Upload Billing Dataset</h3>
 
                 <input
@@ -1718,8 +1943,8 @@ if (dbtAnomaliesResponse.ok) {
               </div>
 
               {uploadedData.length > 0 && (
-                <div className="table-container">
-                  <h3>Dataset Preview</h3>
+               <div className="table-container dataset-preview">
+  <h3>Dataset Preview</h3>
                   <p>{uploadedData.length} records uploaded successfully.</p>
 
                   <table>
@@ -1732,7 +1957,7 @@ if (dbtAnomaliesResponse.ok) {
                     </thead>
 
                     <tbody>
-                      {uploadedData.slice(0, 5).map((row, index) => (
+                    {currentDataRecords.map((row, index) => (
                         <tr key={index}>
                           {Object.values(row).map((value, cellIndex) => (
                             <td key={cellIndex}>{value}</td>
@@ -1742,9 +1967,40 @@ if (dbtAnomaliesResponse.ok) {
                     </tbody>
                   </table>
 
-                  <p className="data-note">
-                    Showing the first 5 records.
-                  </p>
+                  <div className="pagination-controls">
+  <p className="data-note">
+    Showing {startDataIndex + 1}–{Math.min(startDataIndex + recordsPerPage, uploadedData.length)} of {uploadedData.length} records
+  </p>
+
+<div className="pagination-buttons">
+  <button
+    type="button"
+    onClick={() => setCurrentDataPage((page) => Math.max(page - 1, 1))}
+    disabled={currentDataPage === 1}
+  >
+    Previous
+  </button>
+
+  {Array.from({ length: totalDataPages }, (_, index) => index + 1).map((page) => (
+    <button
+      key={page}
+      type="button"
+      className={currentDataPage === page ? 'active-page' : ''}
+      onClick={() => setCurrentDataPage(page)}
+    >
+      {page}
+    </button>
+  ))}
+
+  <button
+    type="button"
+    onClick={() => setCurrentDataPage((page) => Math.min(page + 1, totalDataPages))}
+    disabled={currentDataPage === totalDataPages}
+  >
+    Next
+  </button>
+</div>
+</div>
                 </div>
               )}
             </div>
@@ -2040,7 +2296,7 @@ if (dbtAnomaliesResponse.ok) {
 {activePage === 'FOCUS Explorer' && (
   <section className="page-content">
 
-    <div className="stats">
+    <div className="stats focus-summary">
       <div className="stat-card">
         <p>Normalized Billing Cost</p>
         <h2>{formatCurrency(focusTotalCost)}</h2>
@@ -2138,7 +2394,7 @@ if (dbtAnomaliesResponse.ok) {
         </div>
       ) : (
 
-        <div className="table-container">
+        <div className="table-container focus-table-container">
           <table className="billing-table">
             <thead>
               <tr>

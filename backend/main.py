@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from focus_normalizer import normalize_billing_records
 
+
 from database import (
     initialize_database,
     save_billing_records,
@@ -18,6 +19,7 @@ from database import (
     get_department_cost_summary,
     get_cost_anomalies
 )
+
 # Rebuild dbt models after new billing data is uploaded.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DBT_PROJECT_DIR = PROJECT_ROOT / "dbt" / "finopsflow"
@@ -297,20 +299,8 @@ def get_all_billing_records():
         )
 
 
-@app.delete("/api/billing")
-def delete_all_billing_records():
-    try:
-        save_billing_records([])
 
-        return {
-            "message": "All billing records deleted successfully"
-        }
 
-    except Exception as error:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Could not delete billing records: {error}"
-        )
 @app.get("/api/billing/focus")
 def get_focus_billing_records_endpoint():
     try:
