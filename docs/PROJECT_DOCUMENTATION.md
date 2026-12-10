@@ -1,0 +1,204 @@
+# FinOpsFlow – Cloud Cost Intelligence Platform
+
+## 1. Introduction
+
+FinOpsFlow is a cloud cost intelligence and analytics platform designed to help organizations monitor, analyze and understand their cloud expenditure across multiple cloud providers.
+
+The platform combines a React-based frontend, a Python FastAPI backend, DuckDB analytical database and dbt data transformation models.
+
+It provides centralized billing analysis, interactive visualizations, cost allocation, anomaly detection and support for FOCUS-formatted billing data.
+
+## 2. Project Objectives
+
+The main objectives are:
+
+- Centralize cloud billing information from multiple providers.
+- Monitor cloud expenditure through interactive dashboards.
+- Compare spending across cloud providers.
+- Analyze costs by department.
+- Identify unusual spending patterns.
+- Support CSV billing data uploads.
+- Process FOCUS-formatted billing records.
+- Transform and summarize billing data using dbt.
+- Provide useful analytical information for cloud cost management.
+
+## 3. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| React | Frontend development |
+| JavaScript | Frontend functionality |
+| HTML and CSS | User interface and responsive styling |
+| Python | Backend programming |
+| FastAPI | REST API development |
+| DuckDB | Analytical database |
+| dbt | Data transformation and modeling |
+| SQL | Data querying and analytics |
+| Git and GitHub | Source code management |
+
+## 4. System Architecture
+
+FinOpsFlow follows a frontend-backend-data architecture.
+
+### Frontend Layer
+The React application provides the user interface, dashboards, charts, filters, tables and data upload functionality.
+
+### Backend Layer
+The FastAPI backend processes requests from the frontend, handles billing data operations and provides analytical results through REST APIs.
+
+### Database Layer
+DuckDB stores billing records and provides an analytical database for querying cloud expenditure.
+
+### Analytics Layer
+dbt transforms billing data into staging and analytical models for provider costs, department costs and anomalies.
+
+## 5. Main Application Modules
+
+### 5.1 Executive Dashboard
+Displays an overview of cloud expenditure, active providers, cost per user and detected anomalies. It also supports date-based filtering.
+
+### 5.2 Cloud Costs
+Provides provider-wise cloud spending analysis, including comparisons and detailed billing information.
+
+### 5.3 Unit Economics
+Presents unit-cost information based on available usage and billing data. Missing usage measurements are not treated as valid zero-cost business insights.
+
+### 5.4 Cost Allocation
+Displays cloud expenditure by department through charts and analytical summaries.
+
+### 5.5 Anomaly Detection
+Identifies unusual cloud spending using the project's configured rule-based analytical logic. Users can review detected anomalies and filter them by severity.
+
+### 5.6 Data Management
+Allows users to upload supported billing CSV files and review stored billing records.
+
+### 5.7 FOCUS Explorer
+Provides a dedicated interface for exploring FOCUS-formatted billing records, including filtering, searching and exporting data.
+
+## 6. Data Processing Workflow
+
+The general data processing workflow is:
+
+1. Billing data is supplied through supported CSV files.
+2. The backend validates and processes the uploaded data.
+3. Billing records are stored in DuckDB.
+4. dbt models transform the available billing information.
+5. Analytical models generate provider summaries, department summaries and anomaly results.
+6. FastAPI endpoints provide the processed information to the frontend.
+7. React displays the results through dashboards, charts and tables.
+
+Successful billing uploads trigger the configured dbt model refresh workflow.
+
+## 7. Database Design
+
+FinOpsFlow uses DuckDB as its analytical database.
+
+The verified database contains the following tables:
+
+| Table | Purpose |
+|---|---|
+| billing_records | Standard billing records |
+| focus_billing_records | FOCUS billing records |
+| stg_focus_billing | Staging model for FOCUS data |
+| mart_provider_cost_summary | Provider cost summaries |
+| mart_department_cost_summary | Department cost summaries |
+| mart_cost_anomalies | Detected cost anomalies |
+
+Two additional starter dbt model tables are also present in the current database.
+
+## 8. API Overview
+
+The FastAPI backend exposes REST endpoints for dashboard information, billing records and analytics.
+
+Verified endpoints include:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /api/dashboard | Dashboard metrics |
+| GET | /api/anomalies | Anomaly information |
+| GET | /api/billing | Billing records |
+| GET | /api/billing/focus | FOCUS billing records |
+| GET | /api/analytics/providers | Provider analytics |
+| GET | /api/analytics/departments | Department analytics |
+| GET | /api/analytics/anomalies | Anomaly analytics |
+
+The backend API documentation is available through FastAPI Swagger UI at `/docs` when the local backend is running.
+
+## 9. Testing and Validation
+
+The project has undergone frontend, backend, database and analytics verification.
+
+### Python Validation
+Python syntax compilation checks passed for:
+- main.py
+- database.py
+- focus_normalizer.py
+
+### Frontend Validation
+- Vite production build completed successfully.
+- ESLint completed without reported errors.
+- The application was manually tested across its main modules.
+
+### dbt Testing
+Five data-quality tests passed:
+
+- Not-null billing ID.
+- Not-null billed cost.
+- Not-null billing currency.
+- Not-null provider name.
+- Unique billing ID.
+
+**Result: 5 passed, 0 warnings, 0 errors.**
+
+### Database Validation
+
+The verified database record counts were:
+
+| Table | Records |
+|---|---:|
+| billing_records | 50 |
+| focus_billing_records | 50 |
+| stg_focus_billing | 50 |
+| mart_provider_cost_summary | 2 |
+| mart_department_cost_summary | 2 |
+| mart_cost_anomalies | 5 |
+
+### API Validation
+The following endpoints returned successful HTTP 200 responses during testing:
+- Dashboard API
+- Provider analytics API
+- Department analytics API
+- Anomaly analytics API
+- Billing API
+- FOCUS billing API
+
+### Frontend Integration
+The Dashboard, Cloud Costs, Cost Allocation, Anomalies and Data Management sections were manually checked and loaded successfully.
+
+## 10. Current Limitations
+
+- The current project uses sample billing data for demonstration and testing.
+- Unit economics depends on the availability of valid usage measurements.
+- Anomaly detection is rule-based; it is not currently a trained machine-learning model.
+- Production deployment with persistent database storage requires additional configuration.
+- The frontend production build reports a large JavaScript bundle warning, which can be addressed through performance optimization.
+
+## 11. Future Enhancements
+
+Potential future improvements include:
+
+- Integration with real cloud billing sources.
+- Additional cloud provider support.
+- Improved anomaly detection and evaluation.
+- Dashboard performance optimization.
+- Authentication and role-based access control, if required.
+- Production deployment with persistent storage.
+- Expanded analytics and reporting.
+
+## 12. Conclusion
+
+FinOpsFlow demonstrates how modern web technologies and analytical tools can be combined to build a cloud cost intelligence platform.
+
+The project integrates React, FastAPI, DuckDB and dbt to provide centralized billing analysis, cost allocation, interactive dashboards and anomaly detection.
+
+The completed implementation provides a foundation for further development into a more comprehensive cloud financial management solution.
