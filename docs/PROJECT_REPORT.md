@@ -398,11 +398,11 @@ The project successfully demonstrates an end-to-end cloud cost analytics prototy
 
 18. References
 
-1. React Documentation: https://react.dev/
-2. FastAPI Documentation: https://fastapi.tiangolo.com/
-3. DuckDB Documentation: https://duckdb.org/docs/
-4. dbt Documentation: https://docs.getdbt.com/
-5. FOCUS Specification: https://focus.finops.org/
-6. GitHub Repository: 
+. React Documentation: https://react.dev/
+. FastAPI Documentation: https://fastapi.tiangolo.com/
+. DuckDB Documentation: https://duckdb.org/docs/
+. dbt Documentation: https://docs.getdbt.com/
+. FOCUS Specification: https://focus.finops.org/
+. GitHub Repository: 
 https://github.com/syedarbaz2021-sudo/FinOpsflow1
 ---
