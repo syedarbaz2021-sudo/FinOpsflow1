@@ -403,6 +403,6 @@ The project successfully demonstrates an end-to-end cloud cost analytics prototy
 3. DuckDB Documentation: https://duckdb.org/docs/
 4. dbt Documentation: https://docs.getdbt.com/
 5. FOCUS Specification: https://focus.finops.org/
-6. GitHub Repository: https://github.com/Infotact/Finopsflow1
-
+6. GitHub Repository: 
+https://github.com/Infotact/Finopsflow1
 ---
