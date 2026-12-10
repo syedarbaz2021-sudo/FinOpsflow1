@@ -404,5 +404,5 @@ The project successfully demonstrates an end-to-end cloud cost analytics prototy
 4. dbt Documentation: https://docs.getdbt.com/
 5. FOCUS Specification: https://focus.finops.org/
 6. GitHub Repository: 
-https://github.com/Infotact/Finopsflow1
+https://github.com/syedarbaz2021-sudo/FinOpsflow1
 ---
