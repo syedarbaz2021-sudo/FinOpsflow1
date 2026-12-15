@@ -344,7 +344,103 @@ def get_anomaly_analytics():
     try:
         return get_cost_anomalies()
     except Exception as error:
+        raise HTTPException(status_code=500, detail=f"Anomaly analytics error: {error}")
+
+
+@app.get("/api/analytics/insights")
+def get_cloud_spending_insights():
+    try:
+        providers = get_provider_cost_summary()
+        departments = get_department_cost_summary()
+        anomalies = get_cost_anomalies()
+
+        if not providers or not departments:
+            return {
+                "has_data": False,
+                "message": "Upload billing data to generate cloud spending insights.",
+                "provider_insights": [],
+                "department_insights": [],
+                "anomaly_insights": {
+                    "total_anomalies": 0,
+                    "highest_anomaly_score": 0
+                }
+            }
+
+        provider_insights = []
+        department_insights = []
+
+        # Provider spending insights
+        for currency in set(
+            item["billing_currency"] for item in providers
+        ):
+            currency_providers = [
+                item for item in providers
+                if item["billing_currency"] == currency
+            ]
+
+            currency_total = sum(
+                float(item["total_cloud_cost"] or 0)
+                for item in currency_providers
+            )
+
+            for item in currency_providers:
+                cost = float(item["total_cloud_cost"] or 0)
+
+                provider_insights.append({
+                    "provider": item["provider_name"],
+                    "currency": currency,
+                    "total_cost": cost,
+                    "spending_share": round(
+                        cost / currency_total * 100, 2
+                    ) if currency_total else 0
+                })
+
+        # Department spending insights
+        for currency in set(
+            item["billing_currency"] for item in departments
+        ):
+            currency_departments = [
+                item for item in departments
+                if item["billing_currency"] == currency
+            ]
+
+            currency_total = sum(
+                float(item["total_department_cost"] or 0)
+                for item in currency_departments
+            )
+
+            for item in currency_departments:
+                cost = float(item["total_department_cost"] or 0)
+
+                department_insights.append({
+                    "department": item["department"],
+                    "currency": currency,
+                    "total_cost": cost,
+                    "spending_share": round(
+                        cost / currency_total * 100, 2
+                    ) if currency_total else 0
+                })
+
+        highest_anomaly_score = max(
+            (
+                float(item["anomaly_score"] or 0)
+                for item in anomalies
+            ),
+            default=0
+        )
+
+        return {
+            "has_data": True,
+            "provider_insights": provider_insights,
+            "department_insights": department_insights,
+            "anomaly_insights": {
+                "total_anomalies": len(anomalies),
+                "highest_anomaly_score": highest_anomaly_score
+            }
+        }
+
+    except Exception as error:
         raise HTTPException(
             status_code=500,
-            detail=f"Anomaly analytics error: {error}"
+            detail=f"Cloud spending insights error: {error}"
         )

@@ -47,7 +47,7 @@ const [anomalyServiceFilter, setAnomalyServiceFilter] = useState('All')
   const [fileName, setFileName] = useState('')
   const [uploadError, setUploadError] = useState('')
 const [, setDashboardData] = useState(null)
-  const [apiLoading, setApiLoading] = useState(true)
+const [apiLoading] = useState(true)
   const [apiError, setApiError] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -85,6 +85,7 @@ const [, setDashboardData] = useState(null)
 const [providerAnalytics, setProviderAnalytics] = useState([])
 const [departmentAnalytics, setDepartmentAnalytics] = useState([])
 const [dbtAnomalies, setDbtAnomalies] = useState([])
+const [cloudInsights, setCloudInsights] = useState(null)
 
 // FOCUS EXPLORER STATES
 const [focusRecords, setFocusRecords] = useState([])
@@ -103,91 +104,43 @@ const currentDataRecords = uploadedData.slice(
   startDataIndex,
   startDataIndex + recordsPerPage
 )
-  // FETCH INITIAL DASHBOARD DATA
-  useEffect(() => {
-    fetch('http://127.0.0.1:8000/api/dashboard')
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Failed to fetch dashboard data')
-        }
-        return response.json()
-      })
-      .then((data) => {
-        setDashboardData(data)
-        setApiError('')
-      })
-      .catch((error) => {
-        setApiError(error.message)
-      })
-      .finally(() => {
-        setApiLoading(false)
-      })
-  }, [])
-// FETCH BILLING RECORDS FROM DUCKDB
-useEffect(() => {
-  fetch('http://127.0.0.1:8000/api/billing')
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error('Failed to fetch billing records')
-      }
-      return response.json()
-    })
-    .then((records) => {
-      if (!Array.isArray(records)) {
-        throw new Error('Invalid billing records received')
-      }
-
-      setUploadedData(records)
-      localStorage.setItem(
-        'finopsflow_billing_data',
-        JSON.stringify(records)
-      )
-
-      setApiError('')
-    })
-    .catch((error) => {
-      setApiError(error.message)
-    })
-}, [])
-useEffect(() => {
-  fetch("http://127.0.0.1:8000/api/anomalies")
-    .then((response) => response.json())
-    .then((data) => {
-      setAnomalies(
-        Array.isArray(data.anomalies) ? data.anomalies : []
-      );
-    })
-    .catch((error) => {
-      console.error("Error fetching anomalies:", error);
-      setAnomalies([]);
-    });
-}, []);
+  
 // FETCH DBT ANALYTICS DATA
 useEffect(() => {
   Promise.all([
     fetch('http://127.0.0.1:8000/api/analytics/providers'),
     fetch('http://127.0.0.1:8000/api/analytics/departments'),
     fetch('http://127.0.0.1:8000/api/analytics/anomalies'),
+    fetch('http://127.0.0.1:8000/api/analytics/insights'),
   ])
-    .then(async ([providerResponse, departmentResponse, anomalyResponse]) => {
-      if (!providerResponse.ok || !departmentResponse.ok || !anomalyResponse.ok) {
+    .then(async ([providerResponse, departmentResponse, anomalyResponse, insightsResponse]) => {
+      if (
+        !providerResponse.ok ||
+        !departmentResponse.ok ||
+        !anomalyResponse.ok ||
+        !insightsResponse.ok
+      ) {
         throw new Error('Failed to fetch dbt analytics data')
       }
 
-      const [providers, departments, anomalyData] = await Promise.all([
-        providerResponse.json(),
-        departmentResponse.json(),
-        anomalyResponse.json(),
-      ])
+      const [providers, departments, anomalyData, insightsData] =
+        await Promise.all([
+          providerResponse.json(),
+          departmentResponse.json(),
+          anomalyResponse.json(),
+          insightsResponse.json(),
+        ])
 
       setProviderAnalytics(providers)
       setDepartmentAnalytics(departments)
       setDbtAnomalies(anomalyData)
+      setCloudInsights(insightsData)
     })
     .catch((error) => {
       console.error('DBT analytics error:', error)
     })
 }, [])
+
 // FETCH STORED FOCUS BILLING RECORDS
 useEffect(() => {
   fetch('http://127.0.0.1:8000/api/billing/focus')
@@ -816,14 +769,15 @@ const handleFileUpload = (event) => {
       setApiError('')
 
       // Refresh dashboard, billing, anomalies and stored FOCUS records.
-     const [
+   const [
   dashboardResponse,
   billingResponse,
   anomalyResponse,
   focusResponse,
   providerAnalyticsResponse,
   departmentAnalyticsResponse,
-  dbtAnomaliesResponse
+  dbtAnomaliesResponse,
+  cloudInsightsResponse
 ] =
         await Promise.all([
           fetch('http://127.0.0.1:8000/api/dashboard'),
@@ -866,7 +820,9 @@ if (providerAnalyticsResponse.ok) {
 if (departmentAnalyticsResponse.ok) {
   setDepartmentAnalytics(await departmentAnalyticsResponse.json())
 }
-
+if (cloudInsightsResponse.ok) {
+  setCloudInsights(await cloudInsightsResponse.json())
+}
 if (dbtAnomaliesResponse.ok) {
   setDbtAnomalies(await dbtAnomaliesResponse.json())
 }
@@ -1077,7 +1033,97 @@ if (dbtAnomaliesResponse.ok) {
                 <small>Based on selected date range</small>
               </div>
             </section>
+{/* CLOUD SPENDING INSIGHTS */}
+<section className="panel spending-insights">
+  <div className="insights-heading">
+    <div>
+      <h3>Cloud Spending Insights</h3>
+      <p className="muted">
+        Understand where your cloud budget is being spent.
+      </p>
+    </div>
+    <span className="insights-status">Live Analytics</span>
+  </div>
 
+  {!cloudInsights ? (
+    <p className="muted">Loading insights...</p>
+  ) : !cloudInsights.has_data ? (
+    <div className="empty-state">
+      <h3>No spending insights available</h3>
+      <p>{cloudInsights.message}</p>
+    </div>
+  ) : (
+    <>
+      <div className="insights-grid">
+
+        <div className="insight-card">
+          <h4>Provider Spending</h4>
+          {cloudInsights.provider_insights.map((item, index) => (
+            <div className="insight-item" key={`${item.provider}-${item.currency}-${index}`}>
+              <div className="insight-item-heading">
+                <strong>{item.provider}</strong>
+                <strong>{item.spending_share}%</strong>
+              </div>
+
+              <div className="progress-track">
+                <div
+                  className="progress-fill provider-progress"
+                  style={{ width: `${item.spending_share}%` }}
+                />
+              </div>
+
+              <p>
+                {item.currency} {item.total_cost.toLocaleString('en-IN')}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div className="insight-card">
+          <h4>Department Spending</h4>
+          {cloudInsights.department_insights.map((item, index) => (
+            <div className="insight-item" key={`${item.department}-${item.currency}-${index}`}>
+              <div className="insight-item-heading">
+                <strong>{item.department}</strong>
+                <strong>{item.spending_share}%</strong>
+              </div>
+
+              <div className="progress-track">
+                <div
+                  className="progress-fill department-progress"
+                  style={{ width: `${item.spending_share}%` }}
+                />
+              </div>
+
+              <p>
+                {item.currency} {item.total_cost.toLocaleString('en-IN')}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div className="insight-card anomaly-insight">
+          <h4>Anomaly Insights</h4>
+
+          <div className="anomaly-metric">
+            <span>Total Detected Anomalies</span>
+            <strong>
+              {cloudInsights.anomaly_insights.total_anomalies}
+            </strong>
+          </div>
+
+          <div className="anomaly-metric">
+            <span>Highest Anomaly Score</span>
+            <strong>
+              {cloudInsights.anomaly_insights.highest_anomaly_score}
+            </strong>
+          </div>
+        </div>
+
+      </div>
+    </>
+  )}
+</section>
             <section className="content-grid">
 
               <div className="panel">
