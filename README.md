@@ -26,16 +26,16 @@ Key Features
 - Responsive Interface: Access the dashboard across different screen sizes.
 
 Technology Stack
-
-Technology| Purpose
-React| Frontend dashboard
-JavaScript| Frontend functionality
-HTML and CSS| User interface and styling
-Python| Backend programming
-FastAPI| REST API development
-DuckDB| Analytical database
-dbt| Data transformation and modeling
-SQL| Data analysis and transformations
+| Technology | Purpose |
+|---|---|
+| React | Frontend dashboard |
+| JavaScript | Frontend functionality |
+| HTML and CSS | User interface and styling |
+| Python | Backend programming |
+| FastAPI | REST API development |
+| DuckDB | Analytical database |
+| dbt | Data transformation and modeling |
+| SQL | Data analysis and transformations |
 
 Project Architecture
 
@@ -62,7 +62,6 @@ FinOpsFlow/
 │
 ├── start_finopsflow.bat
 └── README.md
-
 Application Modules
 
 1. Executive Dashboard
@@ -97,16 +96,16 @@ Backend API
 
 The backend exposes REST API endpoints for dashboard data, billing records, provider analytics, department analytics, and anomaly information.
 
-Endpoint| Purpose
-"GET /api/dashboard"| Retrieve dashboard metrics
-"GET /api/anomalies"| Retrieve anomaly records
-"GET /api/billing"| Retrieve billing records
-"GET /api/billing/focus"| Retrieve FOCUS billing records
-"GET /api/analytics/providers"| Retrieve provider analytics
-"GET /api/analytics/departments"| Retrieve department analytics
-"GET /api/analytics/anomalies"| Retrieve anomaly analytics
-"POST /api/dashboard/upload"| Upload billing CSV data
-
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/dashboard` | Retrieve dashboard metrics |
+| GET | `/api/anomalies` | Retrieve anomaly records |
+| GET | `/api/billing` | Retrieve billing records |
+| GET | `/api/billing/focus` | Retrieve FOCUS billing records |
+| GET | `/api/analytics/providers` | Retrieve provider analytics |
+| GET | `/api/analytics/departments` | Retrieve department analytics |
+| GET | `/api/analytics/anomalies` | Retrieve anomaly analytics |
+| POST | `/api/dashboard/upload` | Upload billing CSV data |
 Interactive API documentation is available through FastAPI Swagger UI at "/docs" when the backend is running.
 
 Data Transformation
