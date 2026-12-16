@@ -86,7 +86,47 @@ const [providerAnalytics, setProviderAnalytics] = useState([])
 const [departmentAnalytics, setDepartmentAnalytics] = useState([])
 const [departmentActiveUsers, setDepartmentActiveUsers] = useState([])
 const [dbtAnomalies, setDbtAnomalies] = useState([])
+
 const [cloudInsights, setCloudInsights] = useState(null)
+
+// CLOUD BUDGET MONITORING
+const [budgetMonth, setBudgetMonth] = useState('2026-11')
+const [budgetData, setBudgetData] = useState(null)
+const [budgetInput, setBudgetInput] = useState('300000')
+const [budgetLoading, setBudgetLoading] = useState(false)
+const [budgetSaving, setBudgetSaving] = useState(false)
+const [budgetSaveMessage, setBudgetSaveMessage] = useState('')
+const [budgetError, setBudgetError] = useState('')
+
+// FETCH MONTHLY CLOUD BUDGET SUMMARY
+useEffect(() => {
+  const fetchBudgetSummary = async () => {
+    setBudgetLoading(true)
+    setBudgetError('')
+
+    try {
+      const response = await fetch(
+        `http://127.0.0.1:8000/api/budgets/${budgetMonth}/summary`
+      )
+
+      if (!response.ok) {
+        throw new Error('Unable to load budget summary')
+      }
+
+      const data = await response.json()
+
+      setBudgetData(data)
+      setBudgetInput(String(data.budget_amount))
+    } catch (error) {
+      setBudgetError(error.message)
+      setBudgetData(null)
+    } finally {
+      setBudgetLoading(false)
+    }
+  }
+
+  fetchBudgetSummary()
+}, [budgetMonth])
 
 // FOCUS EXPLORER STATES
 const [focusRecords, setFocusRecords] = useState([])
@@ -907,6 +947,52 @@ if (dbtAnomaliesResponse.ok) {
   reader.readAsText(file)
 }
 
+  const handleSaveBudget = async () => {
+    const amount = Number(budgetInput)
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setBudgetSaveMessage('Please enter a valid budget amount.')
+      return
+    }
+
+    setBudgetSaving(true)
+    setBudgetSaveMessage('')
+    setBudgetError('')
+
+    try {
+      const response = await fetch('http://127.0.0.1:8000/api/budgets', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          budget_month: budgetMonth,
+          budget_amount: amount
+        })
+      })
+
+      if (!response.ok) {
+        throw new Error('Unable to save budget.')
+      }
+
+      const summaryResponse = await fetch(
+        `http://127.0.0.1:8000/api/budgets/${budgetMonth}/summary`
+      )
+
+      if (!summaryResponse.ok) {
+        throw new Error('Budget saved, but summary could not be refreshed.')
+      }
+
+      const summary = await summaryResponse.json()
+      setBudgetData(summary)
+      setBudgetSaveMessage('Budget saved successfully!')
+    } catch (error) {
+      setBudgetSaveMessage(error.message)
+    } finally {
+      setBudgetSaving(false)
+    }
+  }
+
   return (
     <div className="app">
 
@@ -1184,6 +1270,118 @@ if (dbtAnomaliesResponse.ok) {
     </>
   )}
 </section>
+
+{/* CLOUD BUDGET MONITORING */}
+<section className="panel budget-panel">
+  <div className="insights-heading">
+    <div>
+      <h3>Cloud Budget Monitoring</h3>
+      <p className="muted">
+        Track monthly cloud spending against your budget.
+      </p>
+    </div>
+
+   <input
+  type="month"
+  value={budgetMonth}
+  onChange={(e) => setBudgetMonth(e.target.value)}
+/>
+
+<div className="budget-edit">
+  <label>Set Monthly Budget (INR)</label>
+
+  <input
+    type="number"
+    min="1"
+    step="1000"
+    value={budgetInput}
+    onChange={(e) => setBudgetInput(e.target.value)}
+    placeholder="Enter monthly budget"
+  />
+
+  <button
+    type="button"
+    onClick={handleSaveBudget}
+    disabled={budgetSaving}
+  >
+    {budgetSaving ? 'Saving...' : 'Save Budget'}
+  </button>
+
+  {budgetSaveMessage && (
+    <p className="muted">{budgetSaveMessage}</p>
+  )}
+</div>
+
+</div>
+
+  {budgetLoading ? (
+    <p>Loading budget information...</p>
+  ) : budgetError ? (
+    <p className="error-message">{budgetError}</p>
+  ) : budgetData ? (
+    <>
+      <div className="cloud-summary">
+        <div className="stat-card">
+          <p>Monthly Budget</p>
+          <h2>{formatCurrency(budgetData.budget_amount)}</h2>
+        </div>
+
+        <div className="stat-card">
+          <p>Actual Spending</p>
+          <h2>{formatCurrency(budgetData.actual_spending)}</h2>
+        </div>
+
+        <div className="stat-card">
+          <p>Remaining Budget</p>
+          <h2>{formatCurrency(budgetData.remaining_budget)}</h2>
+        </div>
+      </div>
+
+      <div className="budget-progress-section">
+        <div className="insights-heading">
+          <strong>Budget Utilization</strong>
+          <strong>
+            {budgetData.utilization_percentage.toFixed(2)}%
+          </strong>
+        </div>
+
+        <div className="budget-progress-track">
+          <div
+            className={`budget-progress-fill ${budgetData.status}`}
+            style={{
+              width: `${Math.min(budgetData.utilization_percentage, 100)}%`
+            }}
+          />
+        </div>
+
+        <p className="muted">
+          {budgetData.record_count} billing records analyzed.
+        </p>
+      </div>
+
+      <div className={`budget-alert ${budgetData.status}`}>
+        <strong>
+          {budgetData.status === 'exceeded'
+            ? 'Budget Exceeded'
+            : budgetData.status === 'warning'
+              ? 'Budget Warning'
+              : 'Budget Healthy'}
+        </strong>
+
+        <p>
+          {budgetData.status === 'exceeded'
+            ? 'Your cloud spending has exceeded the monthly budget.'
+            : budgetData.status === 'warning'
+              ? 'You have used at least 80% of your monthly cloud budget.'
+              : 'Your cloud spending is currently within a healthy range.'}
+        </p>
+      </div>
+    </>
+  ) : (
+    <p>No budget information available.</p>
+  )}
+</section>
+
             <section className="content-grid">
 
               <div className="panel">

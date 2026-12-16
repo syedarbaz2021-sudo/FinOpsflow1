@@ -1,10 +1,10 @@
 import subprocess
 from pathlib import Path
 from contextlib import asynccontextmanager
-from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 from focus_normalizer import normalize_billing_records
 
@@ -19,9 +19,22 @@ from database import (
     get_provider_cost_summary,
     get_department_cost_summary,
     get_department_active_users,
-    get_cost_anomalies
+    get_cost_anomalies,
+    get_cloud_budget,
+    save_cloud_budget,
+    get_all_cloud_budgets
 )
-
+class CloudBudgetRequest(BaseModel):
+    budget_month: str = Field(
+        ...,
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
+        description="Budget month in YYYY-MM format"
+    )
+    budget_amount: float = Field(
+        ...,
+        gt=0,
+        description="Monthly cloud budget in INR"
+    )
 # Rebuild dbt models after new billing data is uploaded.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DBT_PROJECT_DIR = PROJECT_ROOT / "dbt" / "finopsflow"
@@ -457,4 +470,169 @@ def get_active_users_analytics():
         raise HTTPException(
             status_code=500,
             detail=f"Active users analytics error: {error}"
+        )
+    
+# CLOUD BUDGET MANAGEMENT
+
+@app.get("/api/budgets")
+def list_cloud_budgets():
+    try:
+        return {"budgets": get_all_cloud_budgets()}
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Budget retrieval error: {error}"
+        )
+
+
+@app.get("/api/budgets/{budget_month}")
+def retrieve_cloud_budget(budget_month: str):
+    try:
+        budget = get_cloud_budget(budget_month)
+
+        if budget is None:
+            raise HTTPException(
+                status_code=404,
+                detail="No budget found for this month"
+            )
+
+        return budget
+
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Budget retrieval error: {error}"
+        )
+
+
+@app.put("/api/budgets")
+def update_cloud_budget(budget: CloudBudgetRequest):
+    try:
+        return save_cloud_budget(
+            budget.budget_month,
+            budget.budget_amount
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Budget update error: {error}"
+        )
+
+@app.get("/api/budgets/{budget_month}/summary")
+def get_cloud_budget_summary(budget_month: str):
+    try:
+        budget = get_cloud_budget(budget_month)
+
+        if budget is None:
+            raise HTTPException(
+                status_code=404,
+                detail="No budget found for this month"
+            )
+
+        records = get_billing_records()
+
+        monthly_records = [
+            record for record in records
+            if str(record.get("date", ""))[:7] == budget_month
+        ]
+
+        actual_spending = sum(
+            float(record.get("cost") or 0)
+            for record in monthly_records
+        )
+
+        budget_amount = float(budget["budget_amount"])
+
+        remaining_budget = budget_amount - actual_spending
+
+        utilization = (
+            actual_spending / budget_amount
+        ) * 100
+
+        if utilization >= 100:
+            status = "exceeded"
+        elif utilization >= 80:
+            status = "warning"
+        else:
+            status = "healthy"
+
+        return {
+            "budget_month": budget_month,
+            "budget_amount": budget_amount,
+            "actual_spending": round(actual_spending, 2),
+            "remaining_budget": round(remaining_budget, 2),
+            "utilization_percentage": round(utilization, 2),
+            "status": status,
+            "record_count": len(monthly_records)
+        }
+
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Budget summary error: {error}"
+        )
+
+@app.get("/api/budgets/{budget_month}/summary")
+def get_monthly_budget_summary(budget_month: str):
+    try:
+        budget = get_cloud_budget(budget_month)
+
+        if budget is None:
+            raise HTTPException(
+                status_code=404,
+                detail="No budget found for this month"
+            )
+
+        billing_records = get_billing_records()
+
+        monthly_records = [
+            record for record in billing_records
+            if str(record.get("date", ""))[:7] == budget_month
+        ]
+
+        actual_spending = sum(
+            float(record.get("cost") or 0)
+            for record in monthly_records
+        )
+
+        budget_amount = float(budget["budget_amount"])
+        remaining_budget = budget_amount - actual_spending
+
+        utilization = (
+            actual_spending / budget_amount * 100
+            if budget_amount > 0 else 0
+        )
+
+        if utilization >= 100:
+            status = "exceeded"
+            alert_message = "Monthly cloud budget exceeded!"
+        elif utilization >= 80:
+            status = "warning"
+            alert_message = "Cloud spending has reached 80% of the budget."
+        else:
+            status = "healthy"
+            alert_message = "Cloud spending is within the budget."
+
+        return {
+            "budget_month": budget_month,
+            "currency": budget["currency"],
+            "budget_amount": budget_amount,
+            "actual_spending": round(actual_spending, 2),
+            "remaining_budget": round(remaining_budget, 2),
+            "utilization_percentage": round(utilization, 2),
+            "billing_records": len(monthly_records),
+            "status": status,
+            "alert_message": alert_message
+        }
+
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Budget summary error: {error}"
         )

@@ -48,6 +48,14 @@ def initialize_database():
                 active_users INTEGER NOT NULL CHECK (active_users >= 0)
             )
         """)
+        connection.execute("""
+    CREATE TABLE IF NOT EXISTS cloud_budgets (
+        id INTEGER PRIMARY KEY,
+        budget_month VARCHAR UNIQUE NOT NULL,
+        budget_amount DOUBLE NOT NULL CHECK (budget_amount > 0),
+        currency VARCHAR NOT NULL DEFAULT 'INR'
+    )
+""")
     finally:
         connection.close()
        
@@ -227,3 +235,55 @@ def get_cost_anomalies():
     finally:
         connection.close()
 
+
+def get_cloud_budget(budget_month):
+    connection = get_connection()
+    try:
+        result = connection.execute("""
+            SELECT id, budget_month, budget_amount, currency
+            FROM cloud_budgets
+            WHERE budget_month = ?
+        """, (budget_month,)).fetchone()
+
+        if result is None:
+            return None
+
+        return {
+            "id": result[0],
+            "budget_month": result[1],
+            "budget_amount": result[2],
+            "currency": result[3]
+        }
+    finally:
+        connection.close()
+
+
+def save_cloud_budget(budget_month, budget_amount):
+    connection = get_connection()
+    try:
+        connection.execute("""
+            INSERT INTO cloud_budgets
+                (id, budget_month, budget_amount, currency)
+            VALUES (
+                COALESCE((SELECT MAX(id) + 1 FROM cloud_budgets), 1),
+                ?, ?, 'INR'
+            )
+            ON CONFLICT (budget_month)
+            DO UPDATE SET budget_amount = EXCLUDED.budget_amount
+        """, (budget_month, budget_amount))
+
+        return get_cloud_budget(budget_month)
+    finally:
+        connection.close()
+
+
+def get_all_cloud_budgets():
+    connection = get_connection()
+    try:
+        return connection.execute("""
+            SELECT id, budget_month, budget_amount, currency
+            FROM cloud_budgets
+            ORDER BY budget_month DESC
+        """).fetchdf().to_dict(orient="records")
+    finally:
+        connection.close()

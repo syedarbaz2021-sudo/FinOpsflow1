@@ -3478,3 +3478,69 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* CLOUD BUDGET MONITORING */
+
+.budget-panel {
+  margin-bottom: 24px;
+}
+
+.budget-progress-section {
+  margin-top: 24px;
+}
+
+.budget-progress-track {
+  width: 100%;
+  height: 14px;
+  background: #e2e8f0;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.budget-progress-fill {
+  height: 100%;
+  border-radius: 20px;
+  transition: width 0.4s ease;
+}
+
+.budget-progress-fill.healthy {
+  background: #16a34a;
+}
+
+.budget-progress-fill.warning {
+  background: #f59e0b;
+}
+
+.budget-progress-fill.exceeded {
+  background: #dc2626;
+}
+
+.budget-alert {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid;
+}
+
+.budget-alert.healthy {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.budget-alert.warning {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.budget-alert.exceeded {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.budget-alert p {
+  margin-bottom: 0;
+}
