@@ -11,12 +11,14 @@ from focus_normalizer import normalize_billing_records
 
 from database import (
     initialize_database,
+    initialize_department_active_users,
     save_billing_records,
     get_billing_records,
     save_focus_billing_records,
     get_focus_billing_records,
     get_provider_cost_summary,
     get_department_cost_summary,
+    get_department_active_users,
     get_cost_anomalies
 )
 
@@ -46,6 +48,7 @@ def rebuild_dbt_models():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_database()
+    initialize_department_active_users()
     yield
 
 
@@ -443,4 +446,15 @@ def get_cloud_spending_insights():
         raise HTTPException(
             status_code=500,
             detail=f"Cloud spending insights error: {error}"
+        )
+@app.get("/api/analytics/active-users")
+def get_active_users_analytics():
+    try:
+        return {
+            "department_active_users": get_department_active_users()
+        }
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Active users analytics error: {error}"
         )

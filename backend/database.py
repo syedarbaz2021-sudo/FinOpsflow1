@@ -42,9 +42,41 @@ def initialize_database():
                 project VARCHAR
             )
         """)
-
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS department_active_users (
+                department VARCHAR PRIMARY KEY,
+                active_users INTEGER NOT NULL CHECK (active_users >= 0)
+            )
+        """)
     finally:
         connection.close()
+       
+def initialize_department_active_users():
+    connection = get_connection()
+    try:
+        connection.execute("""
+            INSERT INTO department_active_users
+                (department, active_users)
+            VALUES
+                ('Engineering', 25),
+                ('Product', 12)
+            ON CONFLICT (department) DO NOTHING
+        """)
+    finally:
+        connection.close()
+
+
+def get_department_active_users():
+    connection = get_connection()
+    try:
+        return connection.execute("""
+            SELECT department, active_users
+            FROM department_active_users
+            ORDER BY department
+        """).fetchdf().to_dict(orient="records")
+    finally:
+        connection.close()
+
 def save_billing_records(records):
     connection = get_connection()
 

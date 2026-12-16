@@ -47,7 +47,7 @@ const [anomalyServiceFilter, setAnomalyServiceFilter] = useState('All')
   const [fileName, setFileName] = useState('')
   const [uploadError, setUploadError] = useState('')
 const [, setDashboardData] = useState(null)
-const [apiLoading] = useState(true)
+const [apiLoading, setApiLoading] = useState(false)
   const [apiError, setApiError] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -84,6 +84,7 @@ const [apiLoading] = useState(true)
   // DBT ANALYTICS STATES
 const [providerAnalytics, setProviderAnalytics] = useState([])
 const [departmentAnalytics, setDepartmentAnalytics] = useState([])
+const [departmentActiveUsers, setDepartmentActiveUsers] = useState([])
 const [dbtAnomalies, setDbtAnomalies] = useState([])
 const [cloudInsights, setCloudInsights] = useState(null)
 
@@ -104,7 +105,39 @@ const currentDataRecords = uploadedData.slice(
   startDataIndex,
   startDataIndex + recordsPerPage
 )
-  
+ // FETCH STORED DASHBOARD BILLING DATA
+useEffect(() => {
+  Promise.all([
+    fetch('http://127.0.0.1:8000/api/billing'),
+    fetch('http://127.0.0.1:8000/api/anomalies'),
+    fetch('http://127.0.0.1:8000/api/dashboard'),
+  ])
+    .then(async ([billingResponse, anomalyResponse, dashboardResponse]) => {
+      if (!billingResponse.ok || !anomalyResponse.ok || !dashboardResponse.ok) {
+        throw new Error('Failed to load dashboard data')
+      }
+
+      const [billingData, anomalyData, dashboardData] = await Promise.all([
+        billingResponse.json(),
+        anomalyResponse.json(),
+        dashboardResponse.json(),
+      ])
+
+      setUploadedData(Array.isArray(billingData) ? billingData : [])
+      setAnomalies(
+        Array.isArray(anomalyData.anomalies) ? anomalyData.anomalies : []
+      )
+      setDashboardData(dashboardData)
+    })
+    .catch((error) => {
+      console.error('Dashboard loading error:', error)
+      setApiError(error.message)
+    })
+    .finally(() => {
+      setApiLoading(false)
+    })
+}, [])
+
 // FETCH DBT ANALYTICS DATA
 useEffect(() => {
   Promise.all([
@@ -112,34 +145,54 @@ useEffect(() => {
     fetch('http://127.0.0.1:8000/api/analytics/departments'),
     fetch('http://127.0.0.1:8000/api/analytics/anomalies'),
     fetch('http://127.0.0.1:8000/api/analytics/insights'),
+    fetch('http://127.0.0.1:8000/api/analytics/active-users'),
   ])
-    .then(async ([providerResponse, departmentResponse, anomalyResponse, insightsResponse]) => {
+    .then(async ([
+      providerResponse,
+      departmentResponse,
+      anomalyResponse,
+      insightsResponse,
+      activeUsersResponse
+    ]) => {
       if (
         !providerResponse.ok ||
         !departmentResponse.ok ||
         !anomalyResponse.ok ||
-        !insightsResponse.ok
+        !insightsResponse.ok ||
+        !activeUsersResponse.ok
       ) {
         throw new Error('Failed to fetch dbt analytics data')
       }
 
-      const [providers, departments, anomalyData, insightsData] =
-        await Promise.all([
-          providerResponse.json(),
-          departmentResponse.json(),
-          anomalyResponse.json(),
-          insightsResponse.json(),
-        ])
+      const [
+        providers,
+        departments,
+        anomalyData,
+        insightsData,
+        activeUsersData
+      ] = await Promise.all([
+        providerResponse.json(),
+        departmentResponse.json(),
+        anomalyResponse.json(),
+        insightsResponse.json(),
+        activeUsersResponse.json(),
+      ])
 
       setProviderAnalytics(providers)
       setDepartmentAnalytics(departments)
       setDbtAnomalies(anomalyData)
       setCloudInsights(insightsData)
+      setDepartmentActiveUsers(
+        Array.isArray(activeUsersData.department_active_users)
+          ? activeUsersData.department_active_users
+          : []
+      )
     })
     .catch((error) => {
       console.error('DBT analytics error:', error)
     })
 }, [])
+
 
 // FETCH STORED FOCUS BILLING RECORDS
 useEffect(() => {
@@ -288,14 +341,20 @@ const filteredBilling = dateFilteredBilling.filter((item) => {
   )
 
   // AVERAGE DAILY ACTIVE USERS
-  const averageDailyActiveUsers = dailyBusinessMetrics.length
-    ? Math.round(
-        dailyBusinessMetrics.reduce(
-          (total, item) => total + item.activeUsers,
-          0
-        ) / dailyBusinessMetrics.length
-      )
-    : 0
+ 
+const activeDepartments = [
+  ...new Set(
+    dateFilteredBilling.map((item) => item.department || 'Unassigned')
+  ),
+]
+
+const averageDailyActiveUsers = departmentActiveUsers
+  .filter((item) => activeDepartments.includes(item.department))
+  .reduce(
+    (total, item) => total + Number(item.active_users || 0),
+    0
+  )
+
 
   // COMBINE DAILY COST AND BUSINESS METRICS
   const dailyUnitEconomics = filteredDailyTrend.map((trend) => {
@@ -324,7 +383,7 @@ const filteredBilling = dateFilteredBilling.filter((item) => {
   // COST PER USER
 const filteredCostPerUser =
   averageDailyActiveUsers > 0
-    ? filteredTotalCost / averageDailyActiveUsers
+    ? Number((filteredTotalCost / averageDailyActiveUsers).toFixed(2))
     : 0
 
   // TOTAL FILTERED COST FOR CLOUD COSTS PAGE
@@ -779,15 +838,16 @@ const handleFileUpload = (event) => {
   dbtAnomaliesResponse,
   cloudInsightsResponse
 ] =
-        await Promise.all([
-          fetch('http://127.0.0.1:8000/api/dashboard'),
-          fetch('http://127.0.0.1:8000/api/billing'),
-          fetch('http://127.0.0.1:8000/api/anomalies'),
-          fetch('http://127.0.0.1:8000/api/billing/focus'),
-          fetch('http://127.0.0.1:8000/api/analytics/providers'),
-fetch('http://127.0.0.1:8000/api/analytics/departments'),
-fetch('http://127.0.0.1:8000/api/analytics/anomalies'),
-        ])
+       await Promise.all([
+  fetch('http://127.0.0.1:8000/api/dashboard'),
+  fetch('http://127.0.0.1:8000/api/billing'),
+  fetch('http://127.0.0.1:8000/api/anomalies'),
+  fetch('http://127.0.0.1:8000/api/billing/focus'),
+  fetch('http://127.0.0.1:8000/api/analytics/providers'),
+  fetch('http://127.0.0.1:8000/api/analytics/departments'),
+  fetch('http://127.0.0.1:8000/api/analytics/anomalies'),
+  fetch('http://127.0.0.1:8000/api/analytics/insights'),
+])
 
       if (dashboardResponse.ok) {
         setDashboardData(await dashboardResponse.json())
