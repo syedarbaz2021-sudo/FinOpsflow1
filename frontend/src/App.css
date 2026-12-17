@@ -3544,3 +3544,57 @@ button {
 .budget-alert p {
   margin-bottom: 0;
 }
+
+/* COST OPTIMIZATION PAGE */
+
+.optimization-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.priority-high,
+.priority-medium,
+.priority-low {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.priority-high {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.priority-medium {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.priority-low {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.optimization-list .stat-card {
+  padding: 20px;
+}
+
+.optimization-list .stat-card h3 {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
+.optimization-list .stat-card p {
+  line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+  .optimization-list .stat-card {
+    padding: 15px;
+  }
+}

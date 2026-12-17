@@ -24,6 +24,7 @@ const menuItems = [
   'Unit Economics',
   'Cost Allocation',
   'Anomalies',
+  'Cost Optimization',
   'Data Management',
   'FOCUS Explorer',
 ]
@@ -37,6 +38,9 @@ const PIE_COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#9333ea']
 function App() {
   // STATES
   const [activePage, setActivePage] = useState('Dashboard')
+ const [optimizationData, setOptimizationData] = useState(null)
+const [optimizationError, setOptimizationError] = useState('')
+
     const [severityFilter, setSeverityFilter] = useState('All')
 const [anomalyProviderFilter, setAnomalyProviderFilter] = useState('All')
 const [anomalyServiceFilter, setAnomalyServiceFilter] = useState('All')
@@ -232,6 +236,27 @@ useEffect(() => {
       console.error('DBT analytics error:', error)
     })
 }, [])
+
+
+// FETCH COST OPTIMIZATION RECOMMENDATIONS
+useEffect(() => {
+  fetch('http://127.0.0.1:8000/api/analytics/optimization-recommendations')
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error('Failed to load optimization recommendations')
+      }
+
+      return response.json()
+    })
+    .then((data) => {
+      setOptimizationData(data)
+    })
+    .catch((error) => {
+      console.error('Optimization recommendations error:', error)
+      setOptimizationError(error.message)
+    })
+}, [])
+
 
 
 // FETCH STORED FOCUS BILLING RECORDS
@@ -1028,6 +1053,7 @@ if (dbtAnomaliesResponse.ok) {
               {item === 'Unit Economics' && '📊 '}
               {item === 'Cost Allocation' && '⇄ '}
               {item === 'Anomalies' && '⚠ '}
+              {item === 'Cost Optimization' && '💡 '}
               {item === 'Data Management' && '⚙ '}
               {item}
             </button>
@@ -2595,6 +2621,123 @@ if (dbtAnomaliesResponse.ok) {
             </div>
           </section>
         )}
+
+{/* COST OPTIMIZATION PAGE */}
+{activePage === 'Cost Optimization' && (
+  <section className="page-content">
+    <div className="panel">
+      <h2>Cost Optimization Recommendations</h2>
+      <p className="muted">
+        Identify potential opportunities to optimize cloud spending
+        using your uploaded billing data.
+      </p>
+
+     
+      {optimizationError && (
+        <p className="error-message">{optimizationError}</p>
+      )}
+
+      {!optimizationError && optimizationData && (
+        <>
+          {!optimizationData.has_data ? (
+            <p className="muted">
+              No billing data available. Upload billing records to
+              generate recommendations.
+            </p>
+          ) : (
+            <>
+              <div className="cloud-summary">
+                <div className="stat-card">
+                  <p>Total Opportunities</p>
+                  <h2>{optimizationData.total_recommendations}</h2>
+                  <small>Potential areas for review</small>
+                </div>
+
+                <div className="stat-card">
+                  <p>Total Cloud Spending</p>
+                  <h2>{formatCurrency(optimizationData.total_cloud_cost)}</h2>
+                  <small>Based on uploaded billing records</small>
+                </div>
+
+                <div className="stat-card">
+                  <p>Estimated Savings</p>
+                  <h2>{formatCurrency(optimizationData.estimated_savings)}</h2>
+                  <small>Illustrative estimate, not guaranteed</small>
+                </div>
+              </div>
+
+              <div className="panel" style={{ marginTop: '20px' }}>
+                <h3>Optimization Opportunities</h3>
+                <p className="muted">
+                  Review these opportunities before making any
+                  infrastructure or spending changes.
+                </p>
+
+                {optimizationData.recommendations.length === 0 ? (
+                  <p>No optimization opportunities identified.</p>
+                ) : (
+                  <div className="optimization-list">
+                    {optimizationData.recommendations.map((item, index) => (
+                      <div className="stat-card" key={index}
+                        style={{ marginBottom: '15px' }}>
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          flexWrap: 'wrap'
+                        }}>
+                          <h3>{item.title}</h3>
+                          <span className={`priority-${item.priority.toLowerCase()}`}>
+                            {item.priority} Priority
+                          </span>
+                        </div>
+
+                        <p className="muted">{item.description}</p>
+
+                        <div style={{
+                          display: 'flex',
+                          gap: '25px',
+                          flexWrap: 'wrap'
+                        }}>
+                          <p>
+                            <strong>Current Cost:</strong>{' '}
+                            {formatCurrency(item.current_cost)}
+                          </p>
+
+                          <p>
+                            <strong>Spending Share:</strong>{' '}
+                            {item.spending_share}%
+                          </p>
+
+                          <p>
+                            <strong>Estimated Savings:</strong>{' '}
+                            {formatCurrency(item.estimated_savings)}
+                          </p>
+                        </div>
+
+                        <small className="muted">
+                          {item.savings_assumption}
+                        </small>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <p className="muted" style={{ marginTop: '15px' }}>
+                Note: Savings are illustrative rule-based estimates.
+                Recommendations require human review and do not
+                automatically modify cloud resources. Different
+                opportunities may overlap, so estimated savings
+                should not be treated as guaranteed or additive.
+              </p>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+)}
 
 {/* FOCUS EXPLORER PAGE */}
 {activePage === 'FOCUS Explorer' && (

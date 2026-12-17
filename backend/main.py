@@ -460,6 +460,167 @@ def get_cloud_spending_insights():
             status_code=500,
             detail=f"Cloud spending insights error: {error}"
         )
+
+@app.get("/api/analytics/optimization-recommendations")
+def get_optimization_recommendations():
+    try:
+        records = get_billing_records()
+
+        if not records:
+            return {
+                "has_data": False,
+                "total_recommendations": 0,
+                "estimated_savings": 0,
+                "recommendations": []
+            }
+
+        total_cost = sum(
+            float(record.get("cost") or 0)
+            for record in records
+        )
+
+        if total_cost <= 0:
+            return {
+                "has_data": False,
+                "total_recommendations": 0,
+                "estimated_savings": 0,
+                "recommendations": []
+            }
+
+        recommendations = []
+
+        # 1. Analyse service-level spending
+        service_costs = {}
+
+        for record in records:
+            service = record.get("service") or "Unknown"
+            cost = float(record.get("cost") or 0)
+
+            service_costs[service] = (
+                service_costs.get(service, 0) + cost
+            )
+
+        for service, cost in service_costs.items():
+            spending_share = (cost / total_cost) * 100
+
+            if spending_share >= 30:
+                recommendations.append({
+                    "type": "High Service Spending",
+                    "category": "Service Optimization",
+                    "title": f"Review {service} spending",
+                    "description": (
+                        f"{service} accounts for "
+                        f"{spending_share:.2f}% of total cloud spending. "
+                        "Review resource utilization, instance sizing "
+                        "and available pricing options."
+                    ),
+                    "target": service,
+                    "currency": "INR",
+                    "current_cost": round(cost, 2),
+                    "spending_share": round(spending_share, 2),
+                    "estimated_savings": round(cost * 0.05, 2),
+                    "savings_assumption": "Illustrative 5% estimate",
+                    "priority": "High"
+                })
+
+        # 2. Identify high-cost resources
+        resource_costs = {}
+
+        for record in records:
+            resource = record.get("resource") or "Unknown"
+            service = record.get("service") or "Unknown"
+            provider = record.get("provider") or "Unknown"
+            cost = float(record.get("cost") or 0)
+
+            key = (provider, service, resource)
+
+            resource_costs[key] = (
+                resource_costs.get(key, 0) + cost
+            )
+
+        average_resource_cost = (
+            sum(resource_costs.values()) / len(resource_costs)
+            if resource_costs else 0
+        )
+
+        for (provider, service, resource), cost in resource_costs.items():
+            if (
+                average_resource_cost > 0
+                and cost >= average_resource_cost * 2
+            ):
+                recommendations.append({
+                    "type": "High Resource Cost",
+                    "category": "Resource Review",
+                    "title": f"Review resource {resource}",
+                    "description": (
+                        f"{resource} ({provider} - {service}) has a "
+                        "cost at least twice the average resource cost. "
+                        "Check utilization and sizing before making changes."
+                    ),
+                    "target": resource,
+                    "currency": "INR",
+                    "current_cost": round(cost, 2),
+                    "spending_share": round(
+                        cost / total_cost * 100, 2
+                    ),
+                    "estimated_savings": round(cost * 0.05, 2),
+                    "savings_assumption": "Illustrative 5% estimate",
+                    "priority": "Medium"
+                })
+
+        # 3. Analyse department-level spending
+        department_costs = {}
+
+        for record in records:
+            department = record.get("department") or "Unknown"
+            cost = float(record.get("cost") or 0)
+
+            department_costs[department] = (
+                department_costs.get(department, 0) + cost
+            )
+
+        for department, cost in department_costs.items():
+            spending_share = (cost / total_cost) * 100
+
+            if spending_share >= 40:
+                recommendations.append({
+                    "type": "Department Spending",
+                    "category": "Cost Allocation",
+                    "title": f"Review {department} cloud spending",
+                    "description": (
+                        f"{department} accounts for "
+                        f"{spending_share:.2f}% of total cloud spending. "
+                        "Review project budgets and workload allocation "
+                        "to identify optimization opportunities."
+                    ),
+                    "target": department,
+                    "currency": "INR",
+                    "current_cost": round(cost, 2),
+                    "spending_share": round(spending_share, 2),
+                    "estimated_savings": round(cost * 0.05, 2),
+                    "savings_assumption": "Illustrative 5% estimate",
+                    "priority": "Medium"
+                })
+
+        estimated_savings = sum(
+            item["estimated_savings"]
+            for item in recommendations
+        )
+
+        return {
+            "has_data": True,
+            "total_recommendations": len(recommendations),
+            "total_cloud_cost": round(total_cost, 2),
+            "estimated_savings": round(estimated_savings, 2),
+            "currency": "INR",
+            "recommendations": recommendations
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Optimization recommendations error: {error}"
+        )
 @app.get("/api/analytics/active-users")
 def get_active_users_analytics():
     try:
