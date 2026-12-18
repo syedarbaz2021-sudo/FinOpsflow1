@@ -12,19 +12,21 @@ It supports CSV billing uploads, including FOCUS-formatted billing records, and 
 
 The current project uses sample billing data for demonstration and testing. Live cloud-provider billing integrations are not currently implemented.
 
-Key Features
+## Key Features
 
-- Executive Dashboard: View total cloud spending, active cloud providers, cost-per-user metrics, and detected anomalies.
-- Cloud Cost Analytics: Compare cloud expenditure across providers.
-- Cost Allocation: Analyze spending by department.
-- Anomaly Detection: Identify unusual spending patterns using rule-based detection.
-- Billing Management: Upload and validate billing CSV files.
-- FOCUS Support: Process and analyze FOCUS-formatted billing records.
-- Date Filtering: Explore spending over selected date ranges.
-- Automated Data Transformation: Rebuild dbt models after successful billing uploads.
-- Interactive Visualizations: Explore cloud spending through charts, tables, and filters.
-- Responsive Interface: Access the dashboard across different screen sizes.
-
+- **Executive Dashboard:** View total cloud spending, active cloud providers, cost-per-user metrics, and detected anomalies.
+- **Cloud Cost Analytics:** Compare cloud expenditure across providers.
+- **Cost Allocation:** Analyze spending by department.
+- **Anomaly Detection:** Identify unusual spending patterns using rule-based detection.
+- **Billing Management:** Upload and validate billing CSV files.
+- **FOCUS Support:** Process and analyze FOCUS-formatted billing records.
+- **Date Filtering:** Explore spending over selected date ranges.
+- **Automated Data Transformation:** Rebuild dbt models after successful billing uploads.
+- **Interactive Visualizations:** Explore cloud spending through charts, tables, and filters.
+- **Responsive Interface:** Access the dashboard across different screen sizes.
+- **Cloud Budget Monitoring:** Track monthly budgets, utilization, remaining budgets, and spending status.
+- **Cost Optimization Recommendations:** Identify potential cost-saving opportunities using rule-based billing analysis.
+- **Cloud Cost Forecasting:** Estimate month-end cloud expenditure using daily average spending and provider-wise projections.
 Technology Stack
 | Technology | Purpose |
 |---|---|
@@ -92,6 +94,17 @@ Allows users to upload billing CSV files and review billing data processing and 
 
 Provides access to FOCUS-formatted billing records for exploring standardized billing information.
 
+8. Cloud Budget Monitoring
+
+Tracks monthly cloud budgets, actual expenditure, budget utilization, remaining budget, and spending status.
+
+9. Cost Optimization
+
+Provides rule-based recommendations to identify potential cloud cost-saving opportunities. Estimated savings are indicative and not guaranteed.
+
+10. Cloud Cost Forecasting
+
+Estimates projected month-end cloud expenditure using a daily average baseline. Displays actual spending, projected spending, provider-wise forecasts, and monthly budget comparisons. It is not a trained machine-learning model.
 Backend API
 
 The backend exposes REST API endpoints for dashboard data, billing records, provider analytics, department analytics, and anomaly information.
@@ -106,6 +119,11 @@ The backend exposes REST API endpoints for dashboard data, billing records, prov
 | GET | `/api/analytics/departments` | Retrieve department analytics |
 | GET | `/api/analytics/anomalies` | Retrieve anomaly analytics |
 | POST | `/api/dashboard/upload` | Upload billing CSV data |
+GET	/api/budgets	Retrieve configured cloud budgets
+GET	/api/budgets/{budget_month}	Retrieve a specific monthly budget
+PUT	/api/budgets	Create or update a monthly budget
+GET	/api/analytics/optimization-recommendations	Retrieve cost optimization recommendations
+GET	/api/analytics/forecast	Retrieve cloud spending forecasts
 Interactive API documentation is available through FastAPI Swagger UI at "/docs" when the backend is running.
 
 Data Transformation

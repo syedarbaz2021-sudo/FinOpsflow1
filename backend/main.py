@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-
+from datetime import date, datetime, timedelta
 from focus_normalizer import normalize_billing_records
 
 
@@ -621,6 +621,217 @@ def get_optimization_recommendations():
             status_code=500,
             detail=f"Optimization recommendations error: {error}"
         )
+@app.get("/api/analytics/forecast")
+def get_cloud_cost_forecast(budget_month: str):
+    try:
+        # Validate the requested month
+        try:
+            month_start = datetime.strptime(
+                budget_month, "%Y-%m"
+            ).date().replace(day=1)
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid month. Use YYYY-MM format."
+            )
+
+        if month_start.month == 12:
+            next_month = date(month_start.year + 1, 1, 1)
+        else:
+            next_month = date(
+                month_start.year,
+                month_start.month + 1,
+                1
+            )
+
+        days_in_month = (next_month - month_start).days
+        records = get_billing_records()
+
+        # Parse and filter billing records
+        daily_costs = {}
+        provider_costs = {}
+        provider_daily_costs = {}
+        valid_records = 0
+
+        for record in records:
+            raw_date = str(record.get("date") or "").strip()
+
+            if not raw_date:
+                continue
+
+            try:
+                record_date = datetime.fromisoformat(
+                    raw_date.replace("Z", "+00:00")
+                ).date()
+            except ValueError:
+                try:
+                    record_date = date.fromisoformat(raw_date[:10])
+                except ValueError:
+                    continue
+
+            if not (month_start <= record_date < next_month):
+                continue
+
+            cost = float(record.get("cost") or 0)
+
+            if cost < 0:
+                continue
+
+            provider = record.get("provider") or "Unknown"
+
+            daily_costs[record_date] = (
+                daily_costs.get(record_date, 0) + cost
+            )
+
+            provider_costs[provider] = (
+                provider_costs.get(provider, 0) + cost
+            )
+
+            if provider not in provider_daily_costs:
+                provider_daily_costs[provider] = set()
+
+            provider_daily_costs[provider].add(record_date)
+            valid_records += 1
+
+        if not daily_costs:
+            return {
+                "has_data": False,
+                "budget_month": budget_month,
+                "message": "No billing data available for this month.",
+                "daily_average": 0,
+                "actual_spending": 0,
+                "projected_spending": 0,
+                "forecast_remaining_days": 0,
+                "providers": [],
+                "daily_trend": []
+            }
+
+        # Determine the available historical period
+        first_date = min(daily_costs)
+        last_date = max(daily_costs)
+
+        # Include calendar days without billing records
+        observed_days = (last_date - first_date).days + 1
+
+        actual_spending = sum(daily_costs.values())
+        daily_average = actual_spending / observed_days
+
+        remaining_days = max(
+            0,
+            (next_month - last_date).days - 1
+        )
+
+        projected_remaining = daily_average * remaining_days
+
+        projected_spending = (
+            actual_spending + projected_remaining
+        )
+
+        # Provider-wise projections
+        providers = []
+
+        for provider, cost in provider_costs.items():
+            provider_observed_days = (
+                (max(provider_daily_costs[provider])
+                 - min(provider_daily_costs[provider])).days + 1
+            )
+
+            provider_average = cost / provider_observed_days
+
+            providers.append({
+                "provider": provider,
+                "actual_spending": round(cost, 2),
+                "daily_average": round(provider_average, 2),
+                "projected_spending": round(
+                    cost + provider_average * remaining_days,
+                    2
+                )
+            })
+
+        # Daily historical spending
+        daily_trend = [
+            {
+                "date": day.isoformat(),
+                "actual_cost": round(cost, 2)
+            }
+            for day, cost in sorted(daily_costs.items())
+        ]
+
+        # Retrieve the monthly budget
+        budget_record = get_cloud_budget(budget_month)
+
+        budget_amount = None
+
+        if isinstance(budget_record, dict):
+            budget_amount = budget_record.get(
+                "budget_amount",
+                budget_record.get("budget")
+            )
+        elif budget_record is not None:
+            budget_amount = getattr(
+                budget_record,
+                "budget_amount",
+                budget_record
+            )
+
+        budget_amount = (
+            float(budget_amount)
+            if budget_amount is not None else None
+        )
+
+        budget_status = "Not configured"
+        budget_utilization = None
+
+        if budget_amount is not None and budget_amount > 0:
+            budget_utilization = round(
+                projected_spending / budget_amount * 100,
+                2
+            )
+
+            if projected_spending >= budget_amount:
+                budget_status = "Projected to exceed"
+            elif budget_utilization >= 80:
+                budget_status = "Warning"
+            else:
+                budget_status = "Healthy"
+
+        return {
+            "has_data": True,
+            "budget_month": budget_month,
+            "currency": "INR",
+            "total_records": valid_records,
+            "first_record_date": first_date.isoformat(),
+            "last_record_date": last_date.isoformat(),
+            "observed_days": observed_days,
+            "days_in_month": days_in_month,
+            "forecast_remaining_days": remaining_days,
+            "actual_spending": round(actual_spending, 2),
+            "daily_average": round(daily_average, 2),
+            "projected_remaining_spending": round(
+                projected_remaining, 2
+            ),
+            "projected_spending": round(
+                projected_spending, 2
+            ),
+            "budget_amount": budget_amount,
+            "budget_utilization": budget_utilization,
+            "budget_status": budget_status,
+            "providers": providers,
+            "daily_trend": daily_trend,
+            "forecast_method": "Daily average baseline"
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Cloud cost forecasting error: {error}"
+        )
+
+
+
 @app.get("/api/analytics/active-users")
 def get_active_users_analytics():
     try:

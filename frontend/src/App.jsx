@@ -25,10 +25,10 @@ const menuItems = [
   'Cost Allocation',
   'Anomalies',
   'Cost Optimization',
+  'Cloud Cost Forecasting',
   'Data Management',
   'FOCUS Explorer',
 ]
-
 
 
 
@@ -40,7 +40,10 @@ function App() {
   const [activePage, setActivePage] = useState('Dashboard')
  const [optimizationData, setOptimizationData] = useState(null)
 const [optimizationError, setOptimizationError] = useState('')
-
+// CLOUD COST FORECASTING
+const [forecastData, setForecastData] = useState(null)
+const [forecastError, setForecastError] = useState('')
+const [forecastLoading, setForecastLoading] = useState(false)
     const [severityFilter, setSeverityFilter] = useState('All')
 const [anomalyProviderFilter, setAnomalyProviderFilter] = useState('All')
 const [anomalyServiceFilter, setAnomalyServiceFilter] = useState('All')
@@ -257,6 +260,34 @@ useEffect(() => {
     })
 }, [])
 
+
+// CLOUD COST FORECASTING API
+useEffect(() => {
+  const loadForecast = async () => {
+    setForecastLoading(true)
+    setForecastError('')
+
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/api/analytics/forecast?budget_month=2026-11'
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to load cloud cost forecast')
+      }
+
+      const data = await response.json()
+      setForecastData(data)
+    } catch (error) {
+      console.error('Cloud forecast error:', error)
+      setForecastError(error.message)
+    } finally {
+      setForecastLoading(false)
+    }
+  }
+
+  loadForecast()
+}, [])
 
 
 // FETCH STORED FOCUS BILLING RECORDS
@@ -2730,6 +2761,217 @@ if (dbtAnomaliesResponse.ok) {
                 automatically modify cloud resources. Different
                 opportunities may overlap, so estimated savings
                 should not be treated as guaranteed or additive.
+              </p>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+)}
+
+{/* CLOUD COST FORECASTING PAGE */}
+{activePage === 'Cloud Cost Forecasting' && (
+  <section className="page-content">
+    <div className="panel">
+      <h2>Cloud Cost Forecasting</h2>
+      <p className="muted">
+        Estimate month-end cloud spending using historical billing
+        records and compare projected costs against your monthly budget.
+      </p>
+
+      {forecastLoading && (
+        <p className="muted">Loading cloud cost forecast...</p>
+      )}
+
+      {forecastError && (
+        <p className="error-message">{forecastError}</p>
+      )}
+
+      {!forecastLoading && !forecastError && forecastData && (
+        <>
+          {!forecastData.has_data ? (
+            <p className="muted">
+              No billing data available for this month.
+              Upload billing records to generate a forecast.
+            </p>
+          ) : (
+            <>
+              <div className="cloud-summary">
+                <div className="stat-card">
+                  <p>Actual Cloud Spending</p>
+                  <h2>{formatCurrency(forecastData.actual_spending)}</h2>
+                  <small>
+                    {forecastData.total_records} billing records
+                  </small>
+                </div>
+
+                <div className="stat-card">
+                  <p>Projected Month-End Cost</p>
+                  <h2>{formatCurrency(forecastData.projected_spending)}</h2>
+                  <small>
+                    Estimated using daily average spending
+                  </small>
+                </div>
+
+                <div className="stat-card">
+                  <p>Average Daily Spending</p>
+                  <h2>{formatCurrency(forecastData.daily_average)}</h2>
+                  <small>
+                    {forecastData.observed_days} observed days
+                  </small>
+                </div>
+              </div>
+
+              {/* BUDGET FORECAST */}
+              <div className="panel" style={{ marginTop: '20px' }}>
+                <h3>Monthly Budget Forecast</h3>
+
+                <div className="cloud-summary">
+                  <div className="stat-card">
+                    <p>Monthly Budget</p>
+                    <h2>
+                      {forecastData.budget_amount !== null
+                        ? formatCurrency(forecastData.budget_amount)
+                        : 'Not configured'}
+                    </h2>
+                  </div>
+
+                  <div className="stat-card">
+                    <p>Projected Remaining Spending</p>
+                    <h2>
+                      {formatCurrency(
+                        forecastData.projected_remaining_spending
+                      )}
+                    </h2>
+                  </div>
+
+                  <div className="stat-card">
+                    <p>Forecast Budget Utilization</p>
+                    <h2>
+                      {forecastData.budget_utilization !== null
+                        ? `${forecastData.budget_utilization}%`
+                        : 'N/A'}
+                    </h2>
+                    <small>{forecastData.budget_status}</small>
+                  </div>
+                </div>
+
+                {forecastData.budget_utilization !== null && (
+                  <div style={{
+                    marginTop: '18px',
+                    background: '#e5e7eb',
+                    height: '12px',
+                    borderRadius: '10px',
+                    overflow: 'hidden'
+                  }}>
+                    <div style={{
+                      width: `${Math.min(
+                        forecastData.budget_utilization, 100
+                      )}%`,
+                      height: '100%',
+                      background:
+                        forecastData.budget_utilization >= 100
+                          ? '#dc2626'
+                          : forecastData.budget_utilization >= 80
+                            ? '#f59e0b'
+                            : '#16a34a',
+                      borderRadius: '10px'
+                    }} />
+                  </div>
+                )}
+
+                <p style={{ marginTop: '15px' }}>
+                  <strong>Forecast status: </strong>
+                  {forecastData.budget_status}
+                </p>
+              </div>
+
+              {/* PROVIDER FORECAST */}
+              <div className="panel" style={{ marginTop: '20px' }}>
+                <h3>Provider-wise Cost Forecast</h3>
+
+                <div className="cloud-summary">
+                  {forecastData.providers.map((item) => (
+                    <div className="stat-card" key={item.provider}>
+                      <h3>{item.provider}</h3>
+
+                      <p className="muted">Actual Spending</p>
+                      <h2>{formatCurrency(item.actual_spending)}</h2>
+
+                      <p className="muted">Projected Spending</p>
+                      <h2>{formatCurrency(item.projected_spending)}</h2>
+
+                      <small>
+                        Daily Average: {formatCurrency(item.daily_average)}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* DAILY SPENDING TREND */}
+              <div className="panel" style={{ marginTop: '20px' }}>
+                <h3>Daily Historical Spending</h3>
+                <p className="muted">
+                  Actual spending recorded during the observed period.
+                </p>
+
+                {(() => {
+                  const maximumCost = Math.max(
+                    ...forecastData.daily_trend.map(
+                      (item) => item.actual_cost
+                    ),
+                    1
+                  )
+
+                  return (
+                    <div style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '13px',
+                      marginTop: '20px'
+                    }}>
+                      {forecastData.daily_trend.map((item) => (
+                        <div key={item.date}>
+                          <div style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                            marginBottom: '6px',
+                            flexWrap: 'wrap'
+                          }}>
+                            <strong>{item.date}</strong>
+                            <span>
+                              {formatCurrency(item.actual_cost)}
+                            </span>
+                          </div>
+
+                          <div style={{
+                            height: '10px',
+                            background: '#e5e7eb',
+                            borderRadius: '10px',
+                            overflow: 'hidden'
+                          }}>
+                            <div style={{
+                              width: `${item.actual_cost / maximumCost * 100}%`,
+                              height: '100%',
+                              background: '#3b82f6',
+                              borderRadius: '10px'
+                            }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })()}
+              </div>
+
+              <p className="muted" style={{ marginTop: '18px' }}>
+                Forecast method: {forecastData.forecast_method}.
+                This is a baseline estimate based on observed daily
+                spending. It assumes the average continues and does
+                not guarantee actual future costs.
               </p>
             </>
           )}

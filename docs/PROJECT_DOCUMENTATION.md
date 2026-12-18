@@ -74,7 +74,19 @@ Allows users to upload supported billing CSV files and review stored billing rec
 
 ### 5.7 FOCUS Explorer
 Provides a dedicated interface for exploring FOCUS-formatted billing records, including filtering, searching and exporting data.
+### 5.8 Cloud Budget Monitoring
 
+Provides monthly cloud budget monitoring by comparing actual cloud expenditure against configured budgets. The module displays budget utilization, remaining budget and spending status. It identifies healthy, warning and exceeded budget conditions based on configured thresholds.
+
+### 5.9 Cost Optimization Recommendations
+
+Provides rule-based recommendations to help identify potential cloud cost-saving opportunities. Recommendations are generated from available billing information and configured analytical rules. Estimated savings are indicative and are not guaranteed.
+
+### 5.10 Cloud Cost Forecasting
+
+Estimates projected month-end cloud expenditure using a daily average baseline calculated from observed billing records. The module displays actual spending, daily average spending, projected remaining expenditure, provider-wise forecasts and monthly budget comparisons.
+
+The forecast is an analytical baseline estimate, not a trained machine-learning prediction model.
 ## 6. Data Processing Workflow
 
 The general data processing workflow is:
@@ -121,7 +133,11 @@ Verified endpoints include:
 | GET | /api/analytics/providers | Provider analytics |
 | GET | /api/analytics/departments | Department analytics |
 | GET | /api/analytics/anomalies | Anomaly analytics |
-
+GET	/api/budgets	Retrieves configured cloud budgets
+GET	/api/budgets/{budget_month}	Retrieves a budget for a specific month
+PUT	/api/budgets	Creates or updates a monthly budget
+GET	/api/analytics/optimization-recommendations	Retrieves rule-based cost optimization recommendations
+GET	/api/analytics/forecast	Retrieves projected cloud spending and budget comparisons
 The backend API documentation is available through FastAPI Swagger UI at `/docs` when the local backend is running.
 
 ## 9. Testing and Validation
@@ -175,6 +191,17 @@ The following endpoints returned successful HTTP 200 responses during testing:
 ### Frontend Integration
 The Dashboard, Cloud Costs, Cost Allocation, Anomalies and Data Management sections were manually checked and loaded successfully.
 
+### Budget and Optimization API Validation
+
+- Monthly budget retrieval and update endpoints were implemented.
+- Budget utilization and spending status calculations were verified.
+- Cost optimization recommendations API returned rule-based opportunities.
+- Cloud cost forecasting API returned a successful HTTP 200 response.
+- Forecast calculations were checked against the available November 2026 billing records.
+- Provider-wise actual and projected spending were verified.
+- The forecast dashboard was manually checked for correct data display.
+
+**Forecast Validation Result:** The API successfully calculated a daily average of ₹26,054 and projected month-end spending of ₹7,81,620 from the available 10 days of billing data. The projection is a baseline estimate, not a guarantee.
 ## 10. Current Limitations
 
 - The current project uses sample billing data for demonstration and testing.
@@ -182,7 +209,8 @@ The Dashboard, Cloud Costs, Cost Allocation, Anomalies and Data Management secti
 - Anomaly detection is rule-based; it is not currently a trained machine-learning model.
 - Production deployment with persistent database storage requires additional configuration.
 - The frontend production build reports a large JavaScript bundle warning, which can be addressed through performance optimization.
-
+- Cost optimization recommendations use configured rules and available billing data. Estimated savings are indicative, may overlap, and are not guaranteed.
+- Cloud cost forecasting currently uses a daily average baseline. It assumes observed spending continues at a similar rate and does not use a trained machine-learning model.
 ## 11. Future Enhancements
 
 Potential future improvements include:
