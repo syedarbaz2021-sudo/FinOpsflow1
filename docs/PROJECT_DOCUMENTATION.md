@@ -87,6 +87,19 @@ Provides rule-based recommendations to help identify potential cloud cost-saving
 Estimates projected month-end cloud expenditure using a daily average baseline calculated from observed billing records. The module displays actual spending, daily average spending, projected remaining expenditure, provider-wise forecasts and monthly budget comparisons.
 
 The forecast is an analytical baseline estimate, not a trained machine-learning prediction model.
+
+### 5.11 Downloadable Analytics Reports
+
+Provides downloadable CSV reports generated from the platform's analytical results. Users can export provider-wise cloud costs, department-wise spending and detected cost anomalies for offline review, sharing and further analysis.
+
+The three available reports are:
+
+- **Provider Cost Report:** Includes provider name, billing currency, billing record count, service and project counts, total cloud cost, average billing cost, and highest and lowest billing costs.
+- **Department Cost Report:** Includes department name, billing currency, billing record count, provider and service counts, total department cost, and average billing cost.
+- **Cost Anomaly Report:** Includes billing ID, provider, service, resource, department, project, billed cost, currency, average cost, cost standard deviation and anomaly score.
+
+The backend converts the analytics records into CSV format and returns them as downloadable files. The React interface provides a separate download action for each report.
+
 ## 6. Data Processing Workflow
 
 The general data processing workflow is:
@@ -133,6 +146,9 @@ Verified endpoints include:
 | GET | /api/analytics/providers | Provider analytics |
 | GET | /api/analytics/departments | Department analytics |
 | GET | /api/analytics/anomalies | Anomaly analytics |
+| GET | /api/reports/providers.csv | Downloads provider cost report in CSV format |
+| GET | /api/reports/departments.csv | Downloads department cost report in CSV format |
+| GET | /api/reports/anomalies.csv | Downloads cost anomaly report in CSV format |
 GET	/api/budgets	Retrieves configured cloud budgets
 GET	/api/budgets/{budget_month}	Retrieves a budget for a specific month
 PUT	/api/budgets	Creates or updates a monthly budget
@@ -202,6 +218,23 @@ The Dashboard, Cloud Costs, Cost Allocation, Anomalies and Data Management secti
 - The forecast dashboard was manually checked for correct data display.
 
 **Forecast Validation Result:** The API successfully calculated a daily average of ₹26,054 and projected month-end spending of ₹7,81,620 from the available 10 days of billing data. The projection is a baseline estimate, not a guarantee.
+
+### Analytics Reports Validation
+
+The three downloadable report endpoints were tested through the FastAPI Swagger interface.
+
+| Report | HTTP Status | Records Returned |
+|---|---:|---:|
+| Provider Cost Report | 200 OK | 2 |
+| Department Cost Report | 200 OK | 2 |
+| Cost Anomaly Report | 200 OK | 5 |
+
+The exported records were checked against the existing analytics results. They represented two cloud providers, two departments and five detected anomalies from the available 50 billing records. The dataset's total cloud expenditure remained ₹2,60,540.
+
+The Python backend syntax check passed, and the Vite production build completed successfully. The build displayed a JavaScript bundle-size warning, but no build failure occurred.
+
+The backend endpoints were verified successfully. The frontend download controls are implemented; their browser-based download behavior should be confirmed during the final UI smoke test.
+
 ## 10. Current Limitations
 
 - The current project uses sample billing data for demonstration and testing.

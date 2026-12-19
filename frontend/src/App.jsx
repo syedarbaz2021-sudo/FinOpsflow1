@@ -26,6 +26,7 @@ const menuItems = [
   'Anomalies',
   'Cost Optimization',
   'Cloud Cost Forecasting',
+  'Analytics Reports',
   'Data Management',
   'FOCUS Explorer',
 ]
@@ -38,6 +39,41 @@ const PIE_COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#9333ea']
 function App() {
   // STATES
   const [activePage, setActivePage] = useState('Dashboard')
+  // ANALYTICS REPORT DOWNLOADS
+const [reportLoading, setReportLoading] = useState('')
+const [reportError, setReportError] = useState('')
+
+const downloadAnalyticsReport = async (reportType) => {
+  setReportLoading(reportType)
+  setReportError('')
+
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:8000/api/reports/${reportType}.csv`
+    )
+
+    if (!response.ok) {
+      throw new Error('Unable to download report.')
+    }
+
+    const blob = await response.blob()
+    const url = window.URL.createObjectURL(blob)
+
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `FinOpsFlow_${reportType}_Report.csv`
+
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+
+    window.URL.revokeObjectURL(url)
+  } catch (error) {
+    setReportError(error.message)
+  } finally {
+    setReportLoading('')
+  }
+}
  const [optimizationData, setOptimizationData] = useState(null)
 const [optimizationError, setOptimizationError] = useState('')
 // CLOUD COST FORECASTING
@@ -318,6 +354,7 @@ useEffect(() => {
     'Cloud Costs': 'Explore and compare your cloud provider expenses.',
     'Unit Economics': 'Understand the cost of serving each user.',
     'Cost Allocation': 'Track how cloud spending is distributed.',
+    'Analytics Reports': 'Download provider, department, and cost anomaly reports.',
     Anomalies: 'Identify unusual changes in cloud spending.',
     'Data Management': 'Import and manage your cloud billing datasets.',
     'FOCUS Explorer': 'Explore standardized, normalized cloud billing records.',
@@ -1083,6 +1120,7 @@ if (dbtAnomaliesResponse.ok) {
               {item === 'Cloud Costs' && '☁ '}
               {item === 'Unit Economics' && '📊 '}
               {item === 'Cost Allocation' && '⇄ '}
+              {item === 'Analytics Reports' && '📥 '}
               {item === 'Anomalies' && '⚠ '}
               {item === 'Cost Optimization' && '💡 '}
               {item === 'Data Management' && '⚙ '}
@@ -2977,6 +3015,87 @@ if (dbtAnomaliesResponse.ok) {
           )}
         </>
       )}
+    </div>
+  </section>
+)}
+
+{/* ANALYTICS REPORTS PAGE */}
+{activePage === 'Analytics Reports' && (
+  <section className="page-content">
+    <div className="panel">
+      <h2>Analytics Reports</h2>
+
+      <p className="muted">
+        Generate and download reports from your cloud billing analytics.
+        All reports are exported as CSV files.
+      </p>
+
+      {reportError && (
+        <div className="budget-alert exceeded">
+          {reportError}
+        </div>
+      )}
+
+      <div className="report-grid">
+
+        <div className="stat-card report-card">
+          <h3>Provider Cost Report</h3>
+          <p>
+            View cloud spending by provider, including total cost,
+            services, projects, and average billing cost.
+          </p>
+
+          <button
+            type="button"
+            className="report-download-button"
+            disabled={reportLoading !== ''}
+            onClick={() => downloadAnalyticsReport('providers')}
+          >
+            {reportLoading === 'providers'
+              ? 'Preparing...'
+              : '⬇ Download Provider Report'}
+          </button>
+        </div>
+
+        <div className="stat-card report-card">
+          <h3>Department Cost Report</h3>
+          <p>
+            Analyze department-wise cloud spending, billing records,
+            providers, and services.
+          </p>
+
+          <button
+            type="button"
+            className="report-download-button"
+            disabled={reportLoading !== ''}
+            onClick={() => downloadAnalyticsReport('departments')}
+          >
+            {reportLoading === 'departments'
+              ? 'Preparing...'
+              : '⬇ Download Department Report'}
+          </button>
+        </div>
+
+        <div className="stat-card report-card">
+          <h3>Cost Anomaly Report</h3>
+          <p>
+            Review unusual billing records, anomaly scores,
+            services, and associated departments.
+          </p>
+
+          <button
+            type="button"
+            className="report-download-button"
+            disabled={reportLoading !== ''}
+            onClick={() => downloadAnalyticsReport('anomalies')}
+          >
+            {reportLoading === 'anomalies'
+              ? 'Preparing...'
+              : '⬇ Download Anomaly Report'}
+          </button>
+        </div>
+
+      </div>
     </div>
   </section>
 )}

@@ -1,4 +1,8 @@
 import subprocess
+import csv
+import io
+
+from fastapi.responses import StreamingResponse
 from pathlib import Path
 from contextlib import asynccontextmanager
 
@@ -459,6 +463,79 @@ def get_cloud_spending_insights():
         raise HTTPException(
             status_code=500,
             detail=f"Cloud spending insights error: {error}"
+        )
+
+def create_csv_response(data, filename):
+    """Convert analytics records into a downloadable CSV response."""
+
+    output = io.StringIO()
+
+    if data:
+        fieldnames = list(data[0].keys())
+        writer = csv.DictWriter(
+            output,
+            fieldnames=fieldnames,
+            extrasaction="ignore"
+        )
+        writer.writeheader()
+        writer.writerows(data)
+
+    else:
+        output.write("No records available\n")
+
+    output.seek(0)
+
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        }
+    )
+
+
+@app.get("/api/reports/providers.csv")
+def download_provider_report():
+    try:
+        data = get_provider_cost_summary()
+        return create_csv_response(
+            data,
+            "FinOpsFlow_Provider_Cost_Report.csv"
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Provider report error: {error}"
+        )
+
+
+@app.get("/api/reports/departments.csv")
+def download_department_report():
+    try:
+        data = get_department_cost_summary()
+        return create_csv_response(
+            data,
+            "FinOpsFlow_Department_Cost_Report.csv"
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Department report error: {error}"
+        )
+
+
+@app.get("/api/reports/anomalies.csv")
+def download_anomaly_report():
+    try:
+        data = get_cost_anomalies()
+        return create_csv_response(
+            data,
+            "FinOpsFlow_Cost_Anomaly_Report.csv"
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Anomaly report error: {error}"
         )
 
 @app.get("/api/analytics/optimization-recommendations")
