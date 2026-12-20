@@ -879,6 +879,13 @@ const handleFileUpload = (event) => {
       }
 
       const parsed = parseCSV(csvText)
+      console.log('CSV headers detected:', parsed[0])
+console.log(
+  'Normalized headers:',
+  parsed[0].map(header =>
+    header.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
+  )
+)
       if (parsed.length < 2) {
         throw new Error('The CSV file has no data rows.')
       }
@@ -942,33 +949,91 @@ const handleFileUpload = (event) => {
         if (!date) {
           throw new Error(`Date is missing in CSV row ${index + 2}.`)
         }
-        if (!Number.isFinite(Date.parse(date))) {
-          throw new Error(`Invalid date in CSV row ${index + 2}: ${rawDate}`)
-        }
-        if (!Number.isFinite(parsedCost) || parsedCost < 0) {
-          throw new Error(`Invalid Billed Cost/Cost in CSV row ${index + 2}.`)
-        }
+       const validDate =
+  /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+  (() => {
+    const parsedDate = new Date(`${date}T00:00:00Z`)
+    return parsedDate.toISOString().slice(0, 10) === date
+  })()
 
-        return {
-          Date: date,
-          Provider: getValue(record, 'provider') || 'Unknown',
-          Service: getValue(record, 'service') || 'Unknown',
-          Resource: getValue(record, 'resource') || 'Unknown',
-          Cost: parsedCost,
-          ActiveUsers: Number(
-            getValue(record, 'activeusers', 'activeuser') || 0
-          ),
-          APIRequests: Number(
-            getValue(record, 'apirequests', 'apirequest') || 0
-          ),
-          Department: getValue(record, 'department') || 'Unassigned',
-          Project: getValue(record, 'project') || 'Unassigned',
-        }
+if (!validDate) {
+  throw new Error(
+    `Invalid date in CSV row ${index + 2}: ${rawDate}. Use YYYY-MM-DD format.`
+  )
+}
+
+        const provider = getValue(record, 'provider').trim()
+const service = getValue(record, 'service').trim()
+const resource = getValue(record, 'resource').trim()
+
+if (!provider || !service || !resource) {
+  throw new Error(
+    `Missing required Provider, Service, or Resource in CSV row ${index + 2}.`
+  )
+}
+
+const activeUsers = Number(
+  getValue(record, 'activeusers', 'activeuser') || 0
+)
+
+const apiRequests = Number(
+  getValue(record, 'apirequests', 'apirequest') || 0
+)
+
+if (
+  !Number.isInteger(activeUsers) ||
+  activeUsers < 0 ||
+  !Number.isInteger(apiRequests) ||
+  apiRequests < 0
+) {
+  throw new Error(
+    `Invalid ActiveUsers or APIRequests value in CSV row ${index + 2}. Use non-negative whole numbers.`
+  )
+}
+
+return {
+  Date: date,
+  Provider: provider,
+  Service: service,
+  Resource: resource,
+  Cost: parsedCost,
+  ActiveUsers: activeUsers,
+  APIRequests: apiRequests,
+  Department: getValue(record, 'department') || 'Unassigned',
+  Project: getValue(record, 'project') || 'Unassigned',
+}
       })
 
       if (billingRows.length === 0) {
         throw new Error('The CSV file has no valid data rows.')
       }
+      // Detect duplicate billing records before upload.
+const seenRecords = new Set()
+const duplicateRows = []
+
+billingRows.forEach((record, index) => {
+  const duplicateKey = [
+    record.Date,
+    record.Provider.trim().toLowerCase(),
+    record.Service.trim().toLowerCase(),
+    record.Resource.trim().toLowerCase(),
+    record.Cost,
+    record.Department.trim().toLowerCase(),
+    record.Project.trim().toLowerCase(),
+  ].join('|')
+
+  if (seenRecords.has(duplicateKey)) {
+    duplicateRows.push(index + 2)
+  } else {
+    seenRecords.add(duplicateKey)
+  }
+})
+
+if (duplicateRows.length > 0) {
+  throw new Error(
+    `Duplicate billing records detected in CSV rows: ${duplicateRows.join(', ')}. Remove duplicate rows and upload again.`
+  )
+}
 
       // Upload first; only update the UI after the backend confirms success.
       const response = await fetch(
