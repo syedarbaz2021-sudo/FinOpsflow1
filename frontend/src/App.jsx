@@ -29,6 +29,7 @@ const menuItems = [
   'Analytics Reports',
   'Data Management',
   'FOCUS Explorer',
+  'Data Quality',
 ]
 
 
@@ -39,6 +40,10 @@ const PIE_COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#9333ea']
 function App() {
   // STATES
   const [activePage, setActivePage] = useState('Dashboard')
+  // DATA QUALITY
+const [dataQuality, setDataQuality] = useState(null)
+const [dataQualityLoading, setDataQualityLoading] = useState(false)
+const [dataQualityError, setDataQualityError] = useState('')
   // ANALYTICS REPORT DOWNLOADS
 const [reportLoading, setReportLoading] = useState('')
 const [reportError, setReportError] = useState('')
@@ -276,6 +281,34 @@ useEffect(() => {
     })
 }, [])
 
+// FETCH BILLING DATA QUALITY
+useEffect(() => {
+  const loadDataQuality = async () => {
+    setDataQualityLoading(true)
+    setDataQualityError('')
+
+    try {
+      const response = await fetch(
+        'http://127.0.0.1:8000/api/analytics/data-quality'
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to load billing data quality')
+      }
+
+      const data = await response.json()
+      setDataQuality(data)
+    } catch (error) {
+      console.error('Data quality error:', error)
+      setDataQualityError(error.message)
+    } finally {
+      setDataQualityLoading(false)
+    }
+  }
+
+  loadDataQuality()
+}, [])
+
 
 // FETCH COST OPTIMIZATION RECOMMENDATIONS
 useEffect(() => {
@@ -355,6 +388,7 @@ useEffect(() => {
     'Unit Economics': 'Understand the cost of serving each user.',
     'Cost Allocation': 'Track how cloud spending is distributed.',
     'Analytics Reports': 'Download provider, department, and cost anomaly reports.',
+    'Data Quality': 'Monitor billing data completeness, accuracy, and reliability.',
     Anomalies: 'Identify unusual changes in cloud spending.',
     'Data Management': 'Import and manage your cloud billing datasets.',
     'FOCUS Explorer': 'Explore standardized, normalized cloud billing records.',
@@ -1121,6 +1155,7 @@ if (dbtAnomaliesResponse.ok) {
               {item === 'Unit Economics' && '📊 '}
               {item === 'Cost Allocation' && '⇄ '}
               {item === 'Analytics Reports' && '📥 '}
+              {item === 'Data Quality' && '🛡️ '}
               {item === 'Anomalies' && '⚠ '}
               {item === 'Cost Optimization' && '💡 '}
               {item === 'Data Management' && '⚙ '}
@@ -3018,7 +3053,129 @@ if (dbtAnomaliesResponse.ok) {
     </div>
   </section>
 )}
+{/* DATA QUALITY PAGE */}
+{activePage === 'Data Quality' && (
+  <section className="page-content">
+    <div className="panel">
+      <h2>Billing Data Quality</h2>
 
+      <p className="muted">
+        Review the completeness and reliability of billing records
+        currently stored in FinOpsFlow.
+      </p>
+
+      {dataQualityLoading && (
+        <p>Checking billing data quality...</p>
+      )}
+
+      {dataQualityError && (
+        <div className="budget-alert exceeded">
+          {dataQualityError}
+        </div>
+      )}
+
+      {!dataQualityLoading && !dataQualityError && dataQuality && (
+        <>
+          {dataQuality.total_records === 0 ? (
+            <div className="budget-alert">
+              No billing records are currently available.
+              Upload billing data to begin quality checks.
+            </div>
+          ) : (
+            <>
+              <div className="quality-score-card">
+                <h3>Overall Data Quality Score</h3>
+                <div className="quality-score-value">
+                  {dataQuality.quality_score}%
+                </div>
+                <p>
+                  {dataQuality.records_with_issues === 0
+                    ? 'No data quality issues found.'
+                    : `${dataQuality.records_with_issues} records require attention.`}
+                </p>
+              </div>
+
+              <div className="quality-grid">
+                <div className="stat-card">
+                  <h3>Total Records</h3>
+                  <p>{dataQuality.total_records}</p>
+                </div>
+
+                <div className="stat-card">
+                  <h3>Records With Issues</h3>
+                  <p>{dataQuality.records_with_issues}</p>
+                </div>
+
+                <div className="stat-card">
+                  <h3>Missing Fields</h3>
+                  <p>{dataQuality.missing_fields}</p>
+                </div>
+
+                <div className="stat-card">
+                  <h3>Invalid Dates</h3>
+                  <p>{dataQuality.invalid_dates}</p>
+                </div>
+
+                <div className="stat-card">
+                  <h3>Negative Costs</h3>
+                  <p>{dataQuality.negative_costs}</p>
+                </div>
+
+                <div className="stat-card">
+                  <h3>Possible Duplicates</h3>
+                  <p>{dataQuality.duplicate_records}</p>
+                </div>
+              </div>
+
+              <div className="panel" style={{ marginTop: '24px' }}>
+                <h3>Data Quality Issues</h3>
+
+                {dataQuality.issues.length === 0 ? (
+                  <p className="quality-status">
+                    All stored billing records passed the current
+                    quality checks.
+                  </p>
+                ) : (
+                  <div className="table-container">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Record ID</th>
+                          <th>Provider</th>
+                          <th>Service</th>
+                          <th>Issues Found</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {dataQuality.issues.map((item, index) => (
+                          <tr key={`${item.record_id}-${index}`}>
+                            <td>{item.record_id}</td>
+                            <td>{item.provider}</td>
+                            <td>{item.service}</td>
+                            <td>
+                              {item.issues.join(', ')}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          <p className="muted" style={{ marginTop: '18px' }}>
+            Note: These checks analyze records currently stored in
+            the database. They cannot reconstruct original CSV values
+            that were replaced with default values during upload.
+          </p>
+        </>
+      )}
+    </div>
+  </section>
+)}
 {/* ANALYTICS REPORTS PAGE */}
 {activePage === 'Analytics Reports' && (
   <section className="page-content">

@@ -319,6 +319,119 @@ def get_all_billing_records():
         )
 
 
+@app.get("/api/analytics/data-quality")
+def get_billing_data_quality():
+    try:
+        records = get_billing_records()
+
+        total_records = len(records)
+
+        if total_records == 0:
+            return {
+                "total_records": 0,
+                "quality_score": 100,
+                "records_with_issues": 0,
+                "missing_fields": 0,
+                "invalid_dates": 0,
+                "negative_costs": 0,
+                "duplicate_records": 0,
+                "issues": []
+            }
+
+        required_fields = [
+            "date",
+            "provider",
+            "service",
+            "resource",
+            "cost",
+            "department",
+            "project"
+        ]
+
+        issues = []
+        missing_fields = 0
+        invalid_dates = 0
+        negative_costs = 0
+        duplicate_records = 0
+
+        seen_records = set()
+
+        for record in records:
+            record_issues = []
+
+            # Check missing or placeholder fields
+            for field in required_fields:
+                value = record.get(field)
+
+                if value is None or str(value).strip().lower() in [
+                    "", "unknown", "unassigned", "none", "null"
+                ]:
+                    missing_fields += 1
+                    record_issues.append(f"Missing or invalid {field}")
+
+            # Check billing date
+            try:
+                datetime.strptime(str(record.get("date")), "%Y-%m-%d")
+            except (ValueError, TypeError):
+                invalid_dates += 1
+                record_issues.append("Invalid billing date")
+
+            # Check negative cost
+            try:
+                cost = float(record.get("cost"))
+                if cost < 0:
+                    negative_costs += 1
+                    record_issues.append("Negative billing cost")
+            except (ValueError, TypeError):
+                record_issues.append("Invalid billing cost")
+
+            # Check possible duplicate records
+            duplicate_key = tuple(
+                str(record.get(field, "")).strip().lower()
+                for field in [
+                    "date", "provider", "service",
+                    "resource", "cost", "department", "project"
+                ]
+            )
+
+            if duplicate_key in seen_records:
+                duplicate_records += 1
+                record_issues.append("Possible duplicate record")
+            else:
+                seen_records.add(duplicate_key)
+
+            if record_issues:
+                issues.append({
+                    "record_id": record.get("id"),
+                    "provider": record.get("provider"),
+                    "service": record.get("service"),
+                    "issues": record_issues
+                })
+
+        records_with_issues = len(issues)
+
+        quality_score = round(
+            ((total_records - records_with_issues) / total_records) * 100,
+            2
+        )
+
+        return {
+            "total_records": total_records,
+            "quality_score": quality_score,
+            "records_with_issues": records_with_issues,
+            "missing_fields": missing_fields,
+            "invalid_dates": invalid_dates,
+            "negative_costs": negative_costs,
+            "duplicate_records": duplicate_records,
+            "issues": issues
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Data quality analysis error: {error}"
+        )
+
 
 
 @app.get("/api/billing/focus")

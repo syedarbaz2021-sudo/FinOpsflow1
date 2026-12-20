@@ -3659,3 +3659,69 @@ button {
     width: 100%;
   }
 }
+/* DATA QUALITY PAGE */
+
+.quality-score-card {
+  background: linear-gradient(135deg, #172554, #1e40af);
+  color: white;
+  padding: 28px;
+  border-radius: 14px;
+  text-align: center;
+  margin: 24px 0;
+}
+
+.quality-score-card h3 {
+  margin: 0 0 12px;
+  color: white;
+}
+
+.quality-score-value {
+  font-size: 48px;
+  font-weight: 800;
+  margin: 10px 0;
+}
+
+.quality-score-card p {
+  margin: 0;
+  color: #dbeafe;
+}
+
+.quality-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.quality-grid .stat-card h3 {
+  font-size: 14px;
+}
+
+.quality-grid .stat-card p {
+  font-size: 26px;
+  font-weight: 700;
+  margin-top: 10px;
+}
+
+.quality-status {
+  padding: 16px;
+  background: #ecfdf5;
+  color: #047857;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .quality-score-card {
+    padding: 20px;
+  }
+
+  .quality-score-value {
+    font-size: 38px;
+  }
+
+  .quality-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
