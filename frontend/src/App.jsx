@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from 'react'
+import Sidebar from './components/Sidebar'
 import {
   ResponsiveContainer,
   BarChart,
@@ -16,21 +17,6 @@ import {
   Legend,
 } from 'recharts'
 import './App.css'
-
-// SIDEBAR MENU
-const menuItems = [
-  'Dashboard',
-  'Cloud Costs',
-  'Unit Economics',
-  'Cost Allocation',
-  'Anomalies',
-  'Cost Optimization',
-  'Cloud Cost Forecasting',
-  'Analytics Reports',
-  'Data Management',
-  'FOCUS Explorer',
-  'Data Quality',
-]
 
 
 
@@ -1188,51 +1174,21 @@ if (dbtAnomaliesResponse.ok) {
   return (
     <div className="app">
 
-      {/* SIDEBAR */}
-      <button
+     {/* SIDEBAR */}
+<button
   className="mobile-menu-toggle"
   onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
   aria-label="Toggle navigation menu"
 >
   {mobileMenuOpen ? '✕ Close Menu' : '☰ Menu'}
 </button>
-      <aside className={`sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
-        <h2>FinOps<span>Flow</span></h2>
 
-        <p className="menu-title">WORKSPACE</p>
-
-        <nav>
-          {menuItems.map((item) => (
-            <button
-              key={item}
-              className={
-                activePage === item
-                  ? 'nav-item active'
-                  : 'nav-item'
-              }
-             onClick={() => {
-  setActivePage(item)
-  setMobileMenuOpen(false)
-}}
-            >
-              {item === 'Dashboard' && '▦ '}
-              {item === 'Cloud Costs' && '☁ '}
-              {item === 'Unit Economics' && '📊 '}
-              {item === 'Cost Allocation' && '⇄ '}
-              {item === 'Analytics Reports' && '📥 '}
-              {item === 'Data Quality' && '🛡️ '}
-              {item === 'Anomalies' && '⚠ '}
-              {item === 'Cost Optimization' && '💡 '}
-              {item === 'Data Management' && '⚙ '}
-              {item}
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          Cloud Cost Intelligence
-        </div>
-      </aside>
+<Sidebar
+  activePage={activePage}
+  setActivePage={setActivePage}
+  mobileMenuOpen={mobileMenuOpen}
+  setMobileMenuOpen={setMobileMenuOpen}
+/>
 
       {/* MAIN CONTENT */}
       <main className="main">
