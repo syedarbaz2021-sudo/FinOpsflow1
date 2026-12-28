@@ -3725,3 +3725,38 @@ button {
     gap: 10px;
   }
 }
+/* Dashboard KPI layout refinement */
+.dashboard-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 20px;
+}
+
+.dashboard-kpi-grid .stat-card {
+  min-width: 0;
+  min-height: 155px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.dashboard-kpi-grid .stat-card h2 {
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.dashboard-kpi-grid .stat-card small {
+  line-height: 1.5;
+}
+
+@media (max-width: 1000px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}

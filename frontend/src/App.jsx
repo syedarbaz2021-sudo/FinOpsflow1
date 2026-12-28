@@ -1291,7 +1291,7 @@ if (dbtAnomaliesResponse.ok) {
               </p>
             )}
 
-            <section className="stats">
+           <section className="stats dashboard-kpi-grid">
               <div className="stat-card">
                 <p>Total Cloud Cost</p>
                 <h2>
