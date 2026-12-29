@@ -428,7 +428,7 @@ const filteredBilling = dateFilteredBilling.filter((item) => {
 })
 
 
-  // PROVIDER CHART DATA
+    // PROVIDER CHART DATA - SORTED BY HIGHEST SPENDING
   const filteredProviderChartData = Object.values(
     dateFilteredBilling.reduce((result, item) => {
       const name = item.provider || 'Unknown'
@@ -436,7 +436,7 @@ const filteredBilling = dateFilteredBilling.filter((item) => {
       result[name].cost += Number(item.amount || 0)
       return result
     }, {})
-  )
+  ).sort((a, b) => b.cost - a.cost)
 
   const providerPieData = filteredProviderChartData.map((item) => ({
     name: item.provider,
@@ -2922,34 +2922,58 @@ if (dbtAnomaliesResponse.ok) {
                 <h3>Monthly Budget Forecast</h3>
 
                 <div className="cloud-summary">
-                  <div className="stat-card">
-                    <p>Monthly Budget</p>
-                    <h2>
-                      {forecastData.budget_amount !== null
-                        ? formatCurrency(forecastData.budget_amount)
-                        : 'Not configured'}
-                    </h2>
-                  </div>
+  <div className="stat-card">
+    <p>Monthly Budget</p>
+    <h2>
+      {forecastData.budget_amount !== null
+        ? formatCurrency(forecastData.budget_amount)
+        : 'Not configured'}
+    </h2>
+    <small>Configured monthly spending limit</small>
+  </div>
 
-                  <div className="stat-card">
-                    <p>Projected Remaining Spending</p>
-                    <h2>
-                      {formatCurrency(
-                        forecastData.projected_remaining_spending
-                      )}
-                    </h2>
-                  </div>
+  <div className="stat-card">
+    <p>Estimated Additional Spending</p>
+    <h2>
+      {formatCurrency(
+        forecastData.projected_remaining_spending
+      )}
+    </h2>
+    <small>Estimated cost for the remaining days</small>
+  </div>
 
-                  <div className="stat-card">
-                    <p>Forecast Budget Utilization</p>
-                    <h2>
-                      {forecastData.budget_utilization !== null
-                        ? `${forecastData.budget_utilization}%`
-                        : 'N/A'}
-                    </h2>
-                    <small>{forecastData.budget_status}</small>
-                  </div>
-                </div>
+  <div className="stat-card">
+    <p>Projected Budget Overrun</p>
+    <h2>
+      {forecastData.budget_amount !== null
+        ? formatCurrency(
+            Math.max(
+              Number(forecastData.projected_spending || 0) -
+              Number(forecastData.budget_amount || 0),
+              0
+            )
+          )
+        : 'N/A'}
+    </h2>
+    <small>
+      {forecastData.budget_amount !== null
+        ? forecastData.projected_spending > forecastData.budget_amount
+          ? 'Expected spending above budget'
+          : 'Projected spending within budget'
+        : 'Configure a budget to compare'}
+    </small>
+  </div>
+
+  <div className="stat-card">
+    <p>Forecast Budget Utilization</p>
+    <h2>
+      {forecastData.budget_utilization !== null
+        ? `${forecastData.budget_utilization}%`
+        : 'N/A'}
+    </h2>
+    <small>{forecastData.budget_status}</small>
+  </div>
+</div>
 
                 {forecastData.budget_utilization !== null && (
                   <div style={{
