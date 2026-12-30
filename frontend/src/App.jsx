@@ -3004,7 +3004,103 @@ if (dbtAnomaliesResponse.ok) {
                   {forecastData.budget_status}
                 </p>
               </div>
+              {/* FORECAST INSIGHTS */}
+              {(() => {
+                const providers = Array.isArray(forecastData.providers)
+                  ? forecastData.providers
+                  : []
 
+                const topProvider = providers.reduce((highest, item) => {
+                  if (
+                    !highest ||
+                    Number(item.projected_spending || 0) >
+                    Number(highest.projected_spending || 0)
+                  ) {
+                    return item
+                  }
+
+                  return highest
+                }, null)
+
+                const totalProjected = Number(
+                  forecastData.projected_spending || 0
+                )
+
+                const providerShare = topProvider && totalProjected > 0
+                  ? (
+                      Number(topProvider.projected_spending || 0) /
+                      totalProjected
+                    ) * 100
+                  : 0
+
+                const budgetConfigured =
+                  forecastData.budget_amount !== null &&
+                  forecastData.budget_amount !== undefined
+
+                const budgetOverrun = budgetConfigured
+                  ? Math.max(
+                      totalProjected -
+                      Number(forecastData.budget_amount),
+                      0
+                    )
+                  : null
+
+                return (
+                  <div className="panel" style={{ marginTop: '20px' }}>
+                    <h3>Forecast Insights</h3>
+
+                    <p className="muted">
+                      Key observations generated from your current
+                      cloud spending forecast.
+                    </p>
+
+                    <div className="cloud-summary">
+                      <div className="stat-card">
+                        <p>Budget Outlook</p>
+                        <h2>{budgetConfigured
+                          ? forecastData.budget_status
+                          : 'Not configured'}
+                        </h2>
+                        <small>
+                          {budgetConfigured
+                            ? 'Based on projected month-end spending'
+                            : 'Configure a monthly budget for comparison'}
+                        </small>
+                      </div>
+
+                      <div className="stat-card">
+                        <p>Expected Budget Overrun</p>
+                        <h2>
+                          {budgetOverrun !== null
+                            ? formatCurrency(budgetOverrun)
+                            : 'N/A'}
+                        </h2>
+                        <small>
+                          {budgetConfigured
+                            ? budgetOverrun > 0
+                              ? 'Projected spending exceeds the budget'
+                              : 'No projected budget overrun'
+                            : 'Budget comparison unavailable'}
+                        </small>
+                      </div>
+
+                      <div className="stat-card">
+                        <p>Highest-Cost Provider</p>
+                        <h2>
+                          {topProvider ? topProvider.provider : 'N/A'}
+                        </h2>
+                        <small>
+                          {topProvider
+                            ? `${formatCurrency(
+                                topProvider.projected_spending
+                              )} projected · ${providerShare.toFixed(1)}% of total`
+                            : 'No provider forecast available'}
+                        </small>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
               {/* PROVIDER FORECAST */}
               <div className="panel" style={{ marginTop: '20px' }}>
                 <h3>Provider-wise Cost Forecast</h3>
