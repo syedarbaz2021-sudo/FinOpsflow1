@@ -1819,19 +1819,59 @@ if (dbtAnomaliesResponse.ok) {
                 </div>
               </div>
 
-              <div className="panel">
-                <h3>Recent Alerts</h3>
+             {/* DYNAMIC RECENT ALERTS */}
+<div className="panel">
+  <h3>Recent Alerts</h3>
+  <p className="muted">
+    Important notifications based on current cloud spending data.
+  </p>
 
-                <div className="alert">
-                  <b>High compute usage</b>
-                  <p>Review your cloud compute spending.</p>
-                </div>
+  {apiLoading || budgetLoading ? (
+    <p className="muted">Checking current alerts...</p>
+  ) : (
+    <>
+      {anomalies.length > 0 ? (
+        <div className="alert">
+          <b>Billing Anomalies Detected</b>
+          <p>
+            {anomalies.length} potential spending anomalies
+            require your attention.
+          </p>
+        </div>
+      ) : (
+        <div className="alert">
+          <b>No Billing Anomalies</b>
+          <p>No anomalies are currently reported.</p>
+        </div>
+      )}
 
-                <div className="alert">
-                  <b>Cost threshold warning</b>
-                  <p>Monitor your monthly cloud budget.</p>
-                </div>
-              </div>
+      {budgetData ? (
+        <div className="alert">
+          <b>
+            {budgetData.status === 'exceeded'
+              ? 'Monthly Budget Exceeded'
+              : budgetData.status === 'warning'
+                ? 'Monthly Budget Warning'
+                : 'Monthly Budget Healthy'}
+          </b>
+
+          <p>
+            Current budget utilization:
+            {' '}
+            {Number(
+              budgetData.utilization_percentage || 0
+            ).toFixed(2)}%.
+          </p>
+        </div>
+      ) : (
+        <div className="alert">
+          <b>Budget Information Unavailable</b>
+          <p>Check the budget monitoring section for details.</p>
+        </div>
+      )}
+    </>
+  )}
+</div>
 
             </section>
           </>
