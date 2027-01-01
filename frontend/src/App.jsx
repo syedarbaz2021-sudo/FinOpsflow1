@@ -380,7 +380,7 @@ useEffect(() => {
     'FOCUS Explorer': 'Explore standardized, normalized cloud billing records.',
   }
 
- 
+
 // USE UPLOADED DATA WHEN AVAILABLE
 const sourceBilling = uploadedData.map((row, index) => ({
   id: index + 1,
@@ -494,7 +494,7 @@ const filteredBilling = dateFilteredBilling.filter((item) => {
   )
 
   // AVERAGE DAILY ACTIVE USERS
- 
+
 const activeDepartments = [
   ...new Set(
     dateFilteredBilling.map((item) => item.department || 'Unassigned')
@@ -597,7 +597,7 @@ const totalAllocatedCost = allocationData.reduce(
   (total, item) => total + item.amount,
   0
 )
-  
+
   // ANOMALY DETECTION
 
 
@@ -802,7 +802,7 @@ const exportFocusCSV = () => {
   URL.revokeObjectURL(url)
 }
   // CSV UPLOAD HANDLER
- 
+
 const handleFileUpload = (event) => {
   const file = event.target.files?.[0]
 
@@ -1546,7 +1546,7 @@ if (dbtAnomaliesResponse.ok) {
                     <p>No provider billing data available.</p>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
-                     
+
 <BarChart
   data={filteredProviderChartData}
   margin={{ top: 15, right: 20, left: 10, bottom: 5 }}
@@ -1613,7 +1613,7 @@ if (dbtAnomaliesResponse.ok) {
 
                 <div style={{ width: '100%', height: 320, marginTop: 20 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                   
+
 <PieChart>
   <Pie
     data={providerPieData}
@@ -1678,7 +1678,7 @@ if (dbtAnomaliesResponse.ok) {
                     <p>No service billing data available.</p>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
-                     
+
 <BarChart
   data={filteredServiceChartData}
   margin={{ top: 15, right: 15, left: 5, bottom: 10 }}
@@ -1748,7 +1748,7 @@ if (dbtAnomaliesResponse.ok) {
 
                 <div style={{ width: '100%', height: 320, marginTop: 20 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    
+
 <LineChart
   data={filteredDailyTrend}
   margin={{ top: 15, right: 20, left: 5, bottom: 15 }}
@@ -1814,12 +1814,10 @@ if (dbtAnomaliesResponse.ok) {
     animationDuration={1000}
   />
 </LineChart>
-
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-             {/* DYNAMIC RECENT ALERTS */}
+</ResponsiveContainer>
+</div>
+</div>
+{/* DYNAMIC RECENT ALERTS */}
 <div className="panel">
   <h3>Recent Alerts</h3>
   <p className="muted">
@@ -1831,13 +1829,33 @@ if (dbtAnomaliesResponse.ok) {
   ) : (
     <>
       {anomalies.length > 0 ? (
-        <div className="alert">
-          <b>Billing Anomalies Detected</b>
-          <p>
-            {anomalies.length} potential spending anomalies
-            require your attention.
-          </p>
-        </div>
+        <>
+          <div className="alert">
+            <b>Billing Anomalies Detected</b>
+            <p>
+              {anomalies.length} potential spending anomalies
+              require your attention.
+            </p>
+          </div>
+
+          {['High', 'Medium', 'Low'].map((level) => {
+            const count = anomalies.filter(
+              (item) => item.severity === level
+            ).length
+
+            if (count === 0) return null
+
+            return (
+              <div className="alert" key={level}>
+                <b>{level} Priority</b>
+                <p>
+                  {count} {level.toLowerCase()} severity
+                  {count === 1 ? ' anomaly' : ' anomalies'} detected.
+                </p>
+              </div>
+            )
+          })}
+        </>
       ) : (
         <div className="alert">
           <b>No Billing Anomalies</b>
@@ -1856,8 +1874,7 @@ if (dbtAnomaliesResponse.ok) {
           </b>
 
           <p>
-            Current budget utilization:
-            {' '}
+            Current budget utilization:{' '}
             {Number(
               budgetData.utilization_percentage || 0
             ).toFixed(2)}%.
@@ -1872,6 +1889,7 @@ if (dbtAnomaliesResponse.ok) {
     </>
   )}
 </div>
+
 
             </section>
           </>
@@ -2688,8 +2706,8 @@ if (dbtAnomaliesResponse.ok) {
   ) : (
     <p className="muted">No dbt anomalies available.</p>
   )}
-</div>        
-                
+</div>
+
 <div className="panel anomaly-insights">
   <h3>Cost Insights</h3>
   <p className="muted">
@@ -2797,7 +2815,7 @@ if (dbtAnomaliesResponse.ok) {
         using your uploaded billing data.
       </p>
 
-     
+
       {optimizationError && (
         <p className="error-message">{optimizationError}</p>
       )}
