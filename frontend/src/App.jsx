@@ -1855,6 +1855,56 @@ if (dbtAnomaliesResponse.ok) {
               </div>
             )
           })}
+
+          {/* ANOMALY DETAILS */}
+          <div className="alert">
+            <b>Anomaly Details</b>
+            <p>
+              Estimated potential savings:{' '}
+              {formatCurrency(
+                anomalies.reduce(
+                  (total, item) =>
+                    total + Number(item.potentialSavings || 0),
+                  0
+                )
+              )}
+            </p>
+          </div>
+
+          {anomalies.map((item) => (
+            <div className="alert" key={item.id}>
+              <b>
+                {item.provider || 'Unknown Provider'} -{' '}
+                {item.service || 'Unknown Service'}
+              </b>
+
+              <p>
+                Resource: {item.resource || 'Not specified'}
+              </p>
+
+              <p>
+                Actual Cost: {formatCurrency(Number(item.amount || 0))}
+              </p>
+
+              <p>
+                Expected Cost: {formatCurrency(Number(item.expectedCost || 0))}
+              </p>
+
+              <p>
+                Cost Increase: {Number(item.increase || 0).toFixed(2)}%
+              </p>
+
+              <p>
+                Potential Savings:{' '}
+                {formatCurrency(Number(item.potentialSavings || 0))}
+              </p>
+
+              <p>
+                Severity: {item.severity || 'Unknown'}
+              </p>
+            </div>
+          ))}
+
         </>
       ) : (
         <div className="alert">
